@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# سوق الموزعين (Resellers Market) — MVP
 
-## Getting Started
+A platform that connects wholesale dealers who sell through Telegram channels with freelance resellers.
 
-First, run the development server:
+- **Dealers** add a bot to their Telegram channel. Every post with photos and a price becomes a draft product they publish with one tap. Replying «خلص» to a post marks it out of stock.
+- **Resellers** browse the catalog, set their selling price, and get a ready-made post and an order link to share on WhatsApp, Facebook, or Telegram.
+- **Customers** order on a mobile page (cash on delivery). The reseller calls to confirm, the dealer prepares it, and the platform books the courier (Bosta).
+- **Money**: when an order is delivered, the reseller's margin and the dealer's wholesale price (minus the platform fee) are credited to an internal ledger. Refused orders charge the reseller a refusal fee. Users request payouts (InstaPay, wallet, bank), and the admin marks them paid.
+
+Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, RLS), Telegram Bot API webhook, Claude for reading Arabic post captions, Bosta API, deployed on Netlify.
+
+## Order flow
+
+| Status | Who moves it | Next |
+| --- | --- | --- |
+| `new` | Customer submits the order page | Reseller calls and confirms, or cancels |
+| `confirmed` | Reseller | Dealer accepts, or cancels |
+| `accepted` | Dealer | Admin books Bosta → `shipped` |
+| `shipped` | Admin | `delivered` or `refused` |
+| `delivered` | Admin | Ledger credited automatically |
+| `refused` → `returned` | Admin | Reseller charged the refusal fee |
+
+Dealers never see the customer's phone or address, so orders can't be taken off the platform.
+
+## Setup
+
+1. **Supabase**: create a project, then apply the schema:
+   `npx supabase link --project-ref <ref> && npx supabase db push`
+   (or paste `supabase/migrations/*.sql` into the SQL editor).
+2. **Telegram**: create a bot with @BotFather. In the bot's settings, keep privacy mode on (channel posts still arrive when the bot is a channel admin).
+3. **Netlify**: import the repository and set the variables from `.env.example`.
+4. **Webhook**: after the first deploy run
+   `TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... ./scripts/set-telegram-webhook.sh https://<your-site>`
+5. **First admin**: sign up normally, then in the Supabase SQL editor run
+   `update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');`
+6. **Fees**: set the platform fee, shipping fee and refusal fee in Admin → الإعدادات.
+
+`ANTHROPIC_API_KEY` is optional: without it a simple parser picks the title and price, and the dealer fixes the rest before publishing. `BOSTA_API_KEY` is optional too: without it, "book courier" records a manual booking and the admin creates the shipment in the Bosta dashboard. Check the Bosta request fields in `src/lib/bosta.ts` against Bosta's current API docs before turning the key on.
+
+## Local development
 
 ```bash
+npm install
+npx supabase start          # needs Docker; applies the migration
+cp .env.example .env.local  # fill in the local URL and keys printed by supabase start
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### End-to-end check
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`scripts/e2e/order-loop.js` drives the whole loop in a browser: dealer signup, Telegram channel link and album import (against `scripts/e2e/telegram-mock.js`), publish, admin approval, reseller pricing, a customer order on a phone screen, confirm, accept, courier booking, delivery, balances, payout, and the «خلص» stock reply.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
+# .env.local: TELEGRAM_API_BASE=http://127.0.0.1:4010, TELEGRAM_WEBHOOK_SECRET=testsecret
+npm run build && npm start &
+node scripts/e2e/order-loop.js /tmp/shots
+```
 
-## Learn More
+## Not in the MVP yet
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- SMS/OTP confirmation (the reseller confirms by phone instead).
+- Bosta webhooks for automatic delivered/refused updates (the admin updates statuses).
+- Automatic payouts, multiple couriers, reseller storefronts, analytics.
