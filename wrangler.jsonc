@@ -12,5 +12,7 @@
   "build": {
     "command": "npx opennextjs-cloudflare build"
   },
+  // Pull request builds run `npx wrangler preview`, which needs this block
+  "previews": {},
   "observability": { "enabled": true }
 }
