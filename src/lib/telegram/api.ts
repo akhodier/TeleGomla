@@ -1,0 +1,44 @@
+import "server-only";
+
+const API = () => process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org"; // override for local tests
+const base = () => `${API()}/bot${process.env.TELEGRAM_BOT_TOKEN}`;
+
+export interface TgPhotoSize { file_id: string; file_unique_id: string; width: number; height: number }
+export interface TgMessage {
+  message_id: number;
+  chat: { id: number; type: string; title?: string };
+  text?: string;
+  caption?: string;
+  photo?: TgPhotoSize[];
+  media_group_id?: string;
+  reply_to_message?: TgMessage;
+}
+export interface TgUpdate {
+  update_id: number;
+  message?: TgMessage;
+  channel_post?: TgMessage;
+  edited_channel_post?: TgMessage;
+}
+
+export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${base()}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(`Telegram ${method} failed: ${json.description}`);
+  return json.result as T;
+}
+
+/** Downloads a Telegram file and returns its bytes. */
+export async function downloadFile(fileId: string): Promise<{ bytes: ArrayBuffer; path: string }> {
+  const file = await tg<{ file_path: string }>("getFile", { file_id: fileId });
+  const res = await fetch(`${API()}/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${file.file_path}`);
+  if (!res.ok) throw new Error(`Telegram file download failed: ${res.status}`);
+  return { bytes: await res.arrayBuffer(), path: file.file_path };
+}
+
+export function sendMessage(chatId: number, text: string) {
+  return tg("sendMessage", { chat_id: chatId, text });
+}
