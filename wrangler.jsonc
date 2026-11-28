@@ -8,10 +8,6 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  // Lets Cloudflare Workers Builds deploy with its default command (npx wrangler deploy)
-  "build": {
-    "command": "npx opennextjs-cloudflare build"
-  },
   // Pull request builds run `npx wrangler preview`, which needs this block
   "previews": {},
   "observability": { "enabled": true }
