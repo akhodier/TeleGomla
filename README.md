@@ -57,7 +57,7 @@ npm run preview    # the real Cloudflare worker locally (put env vars in .dev.va
 ```bash
 node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
 # .env.local: TELEGRAM_API_BASE=http://127.0.0.1:4010, TELEGRAM_WEBHOOK_SECRET=testsecret
-npm run build && npm start &          # or: npx wrangler dev --port 8787
+npm run build:next && npm start &     # or: npm run build && npx wrangler dev --port 8787
 BASE_URL=http://localhost:3000 node scripts/e2e/order-loop.js /tmp/shots
 ```
 
