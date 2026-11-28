@@ -7,7 +7,7 @@ A platform that connects wholesale dealers who sell through Telegram channels wi
 - **Customers** order on a mobile page (cash on delivery). The reseller calls to confirm, the dealer prepares it, and the platform books the courier (Bosta).
 - **Money**: when an order is delivered, the reseller's margin and the dealer's wholesale price (minus the platform fee) are credited to an internal ledger. Refused orders charge the reseller a refusal fee. Users request payouts (InstaPay, wallet, bank), and the admin marks them paid.
 
-Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, RLS), Telegram Bot API webhook, Claude for reading Arabic post captions, Bosta API, deployed on Netlify.
+Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, RLS), Telegram Bot API webhook, Claude for reading Arabic post captions, Bosta API, deployed on Cloudflare Workers through the OpenNext adapter.
 
 ## Order flow
 
@@ -28,9 +28,12 @@ Dealers never see the customer's phone or address, so orders can't be taken off 
    `npx supabase link --project-ref <ref> && npx supabase db push`
    (or paste `supabase/migrations/*.sql` into the SQL editor).
 2. **Telegram**: create a bot with @BotFather. In the bot's settings, keep privacy mode on (channel posts still arrive when the bot is a channel admin).
-3. **Netlify**: import the repository and set the variables from `.env.example`.
-4. **Webhook**: after the first deploy run
-   `TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... ./scripts/set-telegram-webhook.sh https://<your-site>`
+3. **Cloudflare Workers**: in Workers & Pages, connect the repository (Workers Builds). Keep the default deploy command, `npx wrangler deploy`. `wrangler.jsonc` runs the OpenNext build first.
+   - Under **Settings → Build → Variables**, add the `NEXT_PUBLIC_*` variables from `.env.example`. Next.js bakes these into the build, so they must exist at build time.
+   - Under **Settings → Variables and secrets**, add the same `NEXT_PUBLIC_*` values, plus these as secrets: `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`, and `BOSTA_API_KEY` if you have one.
+   - `NEXT_PUBLIC_SITE_URL` can be left empty. Share links then use the site's own domain.
+4. **Webhook**: after the first deploy, run
+   `TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... ./scripts/set-telegram-webhook.sh https://telegomla.<your-subdomain>.workers.dev`
 5. **First admin**: sign up normally, then in the Supabase SQL editor run
    `update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');`
 6. **Fees**: set the platform fee, shipping fee and refusal fee in Admin → الإعدادات.
@@ -43,7 +46,8 @@ Dealers never see the customer's phone or address, so orders can't be taken off 
 npm install
 npx supabase start          # needs Docker; applies the migration
 cp .env.example .env.local  # fill in the local URL and keys printed by supabase start
-npm run dev
+npm run dev        # Next.js dev server
+npm run preview    # the real Cloudflare worker locally (put env vars in .dev.vars)
 ```
 
 ### End-to-end check
@@ -53,8 +57,8 @@ npm run dev
 ```bash
 node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
 # .env.local: TELEGRAM_API_BASE=http://127.0.0.1:4010, TELEGRAM_WEBHOOK_SECRET=testsecret
-npm run build && npm start &
-node scripts/e2e/order-loop.js /tmp/shots
+npm run build && npm start &          # or: npx wrangler dev --port 8787
+BASE_URL=http://localhost:3000 node scripts/e2e/order-loop.js /tmp/shots
 ```
 
 ## Not in the MVP yet
