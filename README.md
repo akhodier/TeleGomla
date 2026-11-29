@@ -32,8 +32,7 @@ Dealers never see the customer's phone or address, so orders can't be taken off 
    - Under **Settings → Build → Variables**, add the `NEXT_PUBLIC_*` variables from `.env.example`. Next.js bakes these into the build, so they must exist at build time.
    - Under **Settings → Variables and secrets**, add the same `NEXT_PUBLIC_*` values, plus these as secrets: `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`, and `BOSTA_API_KEY` if you have one.
    - `NEXT_PUBLIC_SITE_URL` can be left empty. Share links then use the site's own domain.
-4. **Webhook**: after the first deploy, run
-   `TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... ./scripts/set-telegram-webhook.sh https://telegomla.<your-subdomain>.workers.dev`
+4. **Webhook**: after the first deploy, sign in as admin and press «ربط البوت بالموقع» under Admin → الإعدادات. The card shows the bot's username, whether Telegram points at this site, and Telegram's last delivery error. From a terminal, `TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... ./scripts/set-telegram-webhook.sh https://telegomla.<your-subdomain>.workers.dev` does the same.
 5. **Auth links**: in Supabase → Authentication → URL Configuration, set **Site URL** to the live site and add `https://<your-site>/**` under Redirect URLs. Password-reset emails link to `/auth/callback`, then `/account/password`.
 6. **First admin**: sign up normally, then in the Supabase SQL editor run
    `update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');`
