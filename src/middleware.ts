@@ -1,9 +1,20 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { storeFromHost } from "@/lib/store";
 
 const PROTECTED = ["/dealer", "/reseller", "/admin", "/account"];
 
 export async function middleware(request: NextRequest) {
+  // <slug>.<NEXT_PUBLIC_STORE_DOMAIN>/ shows that reseller's store; /p/<slug> works on any host
+  const store = storeFromHost(request.headers.get("host"));
+  if (store && request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = `/s/${store}`;
+    const headers = new Headers(request.headers);
+    headers.set("x-store", store);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -38,5 +49,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/telegram|p/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/telegram|p/|s/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

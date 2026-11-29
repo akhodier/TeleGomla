@@ -32,6 +32,29 @@ Many dealers won't add the bot to their channel. A reseller can still sell their
 4. When an order comes in, the reseller confirms it, buys the item from the dealer, and presses «البضاعة جاهزة للشحن» with the pickup address. The admin books Bosta as usual.
 5. On delivery the reseller is credited the full sale price minus the platform fee, because they paid the dealer themselves. Refusals charge the usual refusal fee.
 
+### Importing a whole public channel by link
+
+On «استيراد من قناة» (`/reseller/import`) the reseller pastes a public channel link (`https://t.me/name` or `@name`).
+
+1. The server reads Telegram's public web preview, `https://t.me/s/<name>` (about 20 posts per page), with no bot and no login. Private channels (invite links with `+`) and channels with the preview turned off can't be read this way, so the page points to the forward-to-bot flow instead.
+2. All posts with photos are parsed in one Claude call (`parsePosts`) and saved as **draft** products owned by the reseller. Text-only posts and posts Claude says aren't products are skipped. Posts already imported, by link or by forwarding, aren't added twice.
+3. The reseller reviews each draft: name, wholesale price, selling price, sizes and colors. A markup rule (+N EGP or +N%) fills the selling prices in bulk. «انشر» copies the photos from Telegram's CDN into our storage, makes the product live and creates the order link. «مش عايزه» archives it.
+4. Saved channels have «هات الجديد» (new posts) and «بوستات أقدم» (page back).
+
+Orders for these products follow the reseller-sourced flow above.
+
+### Reseller stores
+
+Each reseller sets a store name, link name, short bio and WhatsApp number on «متجري» (`/reseller/store`). The store lists every published product that isn't hidden; each product opens its normal order page, which links back to the store.
+
+- Without a store domain the store is at `<site>/s/<slug>`.
+- With `NEXT_PUBLIC_STORE_DOMAIN=telegomla.com` (a build variable) every store is `https://<slug>.telegomla.com` and product links use the store's subdomain. The middleware rewrites `/` on a store subdomain to that store. On Cloudflare this needs the domain on Cloudflare, a proxied wildcard DNS record (`*` → `AAAA 100::`), and a Worker route `*.telegomla.com/*` for this worker (Workers Custom Domains don't take wildcards).
+- `profiles.custom_domain` is reserved for a paid custom-domain upgrade. Only the admin can set it; serving it still needs a Cloudflare for SaaS custom hostname and a host lookup in the middleware.
+
+### Sharing on WhatsApp
+
+Every product has «شارك على واتساب» (on its page, in «منتجاتي», and right after publishing). On a phone it opens the share sheet with the photo attached and the caption, price and order link as text (also copied to the clipboard, since some WhatsApp versions drop the text when a photo is attached). On a computer it opens `wa.me` with the text and link. The reseller sends each post themselves; nothing posts to WhatsApp automatically. «منتجاتي» counts shares and filters «لسه ما اتشاركش» so resellers can work through the list.
+
 ## Setup
 
 1. **Supabase**: create a project, then apply the schema:
@@ -70,10 +93,13 @@ node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
 npm run build:next && npm start &     # or: npm run build && npx wrangler dev --port 8787
 BASE_URL=http://localhost:3000 node scripts/e2e/order-loop.js /tmp/shots
 BASE_URL=http://localhost:3000 node scripts/e2e/forward-import.js /tmp/shots   # reseller forwards a post, sells it, gets paid
+BASE_URL=http://localhost:3000 node scripts/e2e/channel-store.js /tmp/shots    # channel link import, review, store, WhatsApp share, order
+# .env.local for channel-store.js: TELEGRAM_PREVIEW_BASE=http://127.0.0.1:4010 (the mock serves /s/<name>)
 ```
 
 ## Not in the MVP yet
 
 - SMS/OTP confirmation (the reseller confirms by phone instead).
 - Bosta webhooks for automatic delivered/refused updates (the admin updates statuses).
-- Automatic payouts, multiple couriers, reseller storefronts, analytics.
+- Automatic payouts, multiple couriers, analytics.
+- Scheduled Facebook page and Instagram posting (planned next, through Meta's API).

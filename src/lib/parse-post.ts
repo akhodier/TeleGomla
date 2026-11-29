@@ -52,6 +52,44 @@ export function parseWithoutAi(caption: string): ParsedPost {
   };
 }
 
+const ParsedBatch = z.object({
+  posts: z.array(ParsedPost.extend({ index: z.number().int().describe("The [n] number of the post this entry is for") })),
+});
+
+/**
+ * Parses many channel posts with one model call (a channel import reads ~20 posts at once,
+ * and Cloudflare Workers limits outbound requests per request). Falls back per post.
+ */
+export async function parsePosts(captions: string[]): Promise<ParsedPost[]> {
+  const fallback = () => captions.map((c) => (c.trim() ? parseWithoutAi(c) : { ...parseWithoutAi(""), title: "منتج بدون وصف" }));
+  if (!captions.length) return [];
+  if (!process.env.ANTHROPIC_API_KEY) return fallback();
+
+  const client = new Anthropic();
+  try {
+    const response = await client.messages.parse({
+      model: process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5",
+      max_tokens: 1000 + captions.length * 600,
+      output_config: { effort: "low", format: zodOutputFormat(ParsedBatch) },
+      system: `${SYSTEM}\nYou get several posts, each starting with [n]. Return exactly one entry per post with its index n, in order.`,
+      messages: [{ role: "user", content: captions.map((c, i) => `[${i}]\n${c.trim() || "(no caption, photos only)"}`).join("\n\n") }],
+    });
+    const out = response.parsed_output;
+    if (response.stop_reason === "refusal" || !out) return fallback();
+    const base = fallback();
+    for (const p of out.posts) {
+      if (p.index >= 0 && p.index < captions.length && captions[p.index].trim()) {
+        const { index, ...rest } = p;
+        base[index] = rest;
+      }
+    }
+    return base;
+  } catch (error) {
+    console.error("parsePosts failed, using fallback", error);
+    return fallback();
+  }
+}
+
 export async function parsePost(caption: string): Promise<ParsedPost> {
   if (!caption.trim()) return { ...parseWithoutAi(""), title: "منتج بدون وصف" };
   if (!process.env.ANTHROPIC_API_KEY) return parseWithoutAi(caption);

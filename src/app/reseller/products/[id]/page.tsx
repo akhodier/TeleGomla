@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { egp } from "@/lib/labels";
 import type { Listing, Product } from "@/lib/types";
+import { productUrl } from "@/lib/store";
+import { productCaption } from "@/lib/caption";
 import { archiveImport, saveListing, updateImport } from "../../actions";
 import { SharePack } from "../../share-pack";
 
@@ -26,20 +28,9 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
   const fee = Number(feeRow?.value ?? 0);
   const suggested = p.suggested_price ?? Math.ceil((Number(p.wholesale_price) * 1.3) / 5) * 5;
   const h = await headers();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `https://${h.get("host")}`;
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || `https://${h.get("host")}`;
 
-  const caption = listing
-    ? [
-        `✨ ${p.title}`,
-        p.description,
-        p.sizes.length ? `المقاسات: ${p.sizes.join(" - ")}` : "",
-        p.colors.length ? `الألوان: ${p.colors.join(" - ")}` : "",
-        `💰 السعر: ${egp(listing.selling_price)}`,
-        "🚚 الدفع عند الاستلام - شحن لكل المحافظات",
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : "";
+  const caption = listing ? productCaption({ ...p, price: egp(listing.selling_price) }) : "";
 
   return (
     <div className="grid md:grid-cols-2 gap-6">
@@ -118,7 +109,7 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
             <h2 className="font-bold">
               شارك المنتج - ربحك في القطعة {egp(Number(listing.selling_price) - Number(p.wholesale_price))}
             </h2>
-            <SharePack url={`${origin}/p/${listing.slug}`} caption={caption} images={p.images} />
+            <SharePack url={productUrl(listing.slug, origin, reseller)} caption={caption} images={p.images} listingId={listing.id} />
           </section>
         )}
       </div>

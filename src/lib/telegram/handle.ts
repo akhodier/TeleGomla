@@ -122,6 +122,19 @@ async function importForReseller(
       .maybeSingle();
     existing = data;
   }
+  if (!existing && chat?.username && sourceMessageId) {
+    // Same post imported earlier from the channel link. The link import keeps one id per
+    // album, so any photo of the album (ids next to each other) matches it.
+    const q = db.from("products").select("id").eq("reseller_id", resellerId).ilike("source_chat_username", chat.username);
+    const { data } = await (msg.media_group_id
+      ? q.gte("source_message_id", sourceMessageId - 9).lte("source_message_id", sourceMessageId + 9)
+      : q.eq("source_message_id", sourceMessageId)
+    ).limit(1).maybeSingle();
+    if (data) {
+      if (!msg.media_group_id || msg.caption) await reply(`المنتج ده عندك بالفعل:\n${productLink(data.id)}`);
+      return;
+    }
+  }
 
   const caption = msg.caption?.trim() ?? "";
   const parsed = caption ? await parsePost(caption) : null;
