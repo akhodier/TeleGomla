@@ -5,19 +5,22 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createOrderFromListing, type OrderInput } from "@/lib/orders";
-
-function newSlug() {
-  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from(crypto.getRandomValues(new Uint8Array(7)), (b) => abc[b % abc.length]).join("");
-}
+import { newSlug } from "@/lib/slug";
+import { copyImagesToStorage } from "@/lib/images";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function saveListing(productId: string, formData: FormData) {
   const reseller = await requireRole("reseller");
   const supabase = await createClient();
-  const { data: product } = await supabase.from("products").select("wholesale_price").eq("id", productId).single();
+  const { data: product } = await supabase.from("products").select("wholesale_price, reseller_id, status, images").eq("id", productId).single();
   if (!product) throw new Error("المنتج مش موجود");
   const price = Number(formData.get("selling_price"));
   if (!(price > Number(product.wholesale_price))) throw new Error("سعر البيع لازم يكون أعلى من سعر الجملة");
+  // A draft from a channel import goes live once the reseller prices it
+  if (product.reseller_id === reseller.id && product.status === "draft") {
+    const images = await copyImagesToStorage(createAdminClient(), `r-${reseller.id}`, product.images);
+    await supabase.from("products").update({ status: "active", images }).eq("id", productId).eq("reseller_id", reseller.id);
+  }
 
   const { data: existing } = await supabase
     .from("listings")

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { WhatsAppShare } from "@/components/whatsapp-share";
 
-export function SharePack({ url, caption, images }: { url: string; caption: string; images: string[] }) {
+export function SharePack({ url, caption, images, listingId }: { url: string; caption: string; images: string[]; listingId?: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const full = `${caption}\n\nللطلب: ${url}`;
   const copy = async (text: string, what: string) => {
@@ -28,9 +29,7 @@ export function SharePack({ url, caption, images }: { url: string; caption: stri
           <button type="button" className="btn" onClick={() => copy(full, "post")}>
             {copied === "post" ? "اتنسخ ✓" : "نسخ البوست"}
           </button>
-          <a className="btn-outline" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(full)}`}>
-            شارك على واتساب
-          </a>
+          <WhatsAppShare text={caption} url={url} image={images[0]} listingId={listingId} className="btn-outline" />
           <a className="btn-outline" target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(caption)}`}>
             شارك على تليجرام
           </a>

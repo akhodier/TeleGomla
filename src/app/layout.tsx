@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { storeFromHost } from "@/lib/store";
 import { getProfile, homeFor } from "@/lib/auth";
 import { HideOnPublic } from "@/components/hide-on-public";
 import "./globals.css";
@@ -14,10 +16,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const profile = await getProfile().catch(() => null);
+  const h = await headers();
+  const onStore = Boolean(h.get("x-store") || storeFromHost(h.get("host")));
   return (
     <html lang="ar" dir="rtl">
       <body className={`${cairo.variable} font-sans antialiased bg-stone-50 text-stone-900 min-h-screen`}>
-        <HideOnPublic>
+        <HideOnPublic hidden={onStore}>
         <header className="bg-white border-b border-stone-200">
           <nav className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-4 text-sm">
             <Link href="/" className="font-bold text-lg text-emerald-700">سوق الموزعين</Link>

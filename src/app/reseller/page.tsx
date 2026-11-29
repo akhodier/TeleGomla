@@ -25,21 +25,37 @@ export default async function ResellerCatalog({ searchParams }: { searchParams: 
     .from("products")
     .select("*")
     .eq("reseller_id", reseller.id)
-    .neq("status", "archived")
+    .eq("status", "active")
     .order("created_at", { ascending: false })
     .limit(40);
   const imports = (imp ?? []) as Product[];
+  const { count: drafts } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("reseller_id", reseller.id)
+    .eq("status", "draft");
   const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "telgomlabot";
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 flex-wrap">
         <h1 className="text-2xl font-bold flex-1">منتجات التجار</h1>
+        <Link href="/reseller/import" className="btn">استيراد من قناة</Link>
+        <Link href="/reseller/store" className="btn-outline">متجري</Link>
         <Link href="/reseller/listings" className="btn-outline">منتجاتي وروابطي</Link>
         <Link href="/reseller/orders" className="btn-outline">طلباتي</Link>
       </div>
+      {(drafts ?? 0) > 0 && (
+        <Link href="/reseller/import" className="card block bg-amber-50 border-amber-200 text-sm font-semibold">
+          عندك {drafts} منتج مستورد مستني مراجعتك وسعر البيع ←
+        </Link>
+      )}
       <section className="card space-y-2 text-sm">
         <h2 className="font-bold">جيب منتجات من أي قناة تليجرام</h2>
+        <p>
+          <b>قناة عامة؟</b> حط لينكها في <Link href="/reseller/import" className="underline">استيراد من قناة</Link> وهنجيب كل المنتجات مرة واحدة.
+          <b> قناة خاصة؟</b> اعمل Forward للبوستات للبوت:
+        </p>
         {reseller.telegram_user_id ? (
           <p>
             حسابك متربط بالبوت ✓. اعمل Forward لأي بوست منتج للبوت{" "}

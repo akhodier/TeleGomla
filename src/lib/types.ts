@@ -22,6 +22,12 @@ export interface Profile {
   approved: boolean;
   payout_method: string | null;
   payout_details: string | null;
+  /** reseller store: <store_slug>.<NEXT_PUBLIC_STORE_DOMAIN> or /s/<store_slug> */
+  store_slug: string | null;
+  store_bio: string | null;
+  store_whatsapp: string | null;
+  /** paid upgrade, set by the admin */
+  custom_domain: string | null;
   created_at: string;
 }
 
@@ -53,6 +59,9 @@ export interface Listing {
   product_id: string;
   selling_price: number;
   slug: string;
+  in_store: boolean;
+  last_shared_at: string | null;
+  share_count: number;
   created_at: string;
 }
 
