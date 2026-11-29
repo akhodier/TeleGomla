@@ -5,7 +5,9 @@ import { OrderCard } from "@/components/order-card";
 import { bookCourier } from "@/app/orders/actions";
 import { egp, ORDER_STATUS_AR } from "@/lib/labels";
 import type { Order, OrderStatus, Profile } from "@/lib/types";
-import { markPayoutPaid, rejectPayout, saveSettings, setDealerApproved, setTracking } from "./actions";
+import { connectTelegramBot, markPayoutPaid, rejectPayout, saveSettings, setDealerApproved, setTracking } from "./actions";
+import { tg } from "@/lib/telegram/api";
+import { headers } from "next/headers";
 
 const TABS = { orders: "الطلبات", dealers: "التجار", payouts: "التحويلات", settings: "الإعدادات" } as const;
 
@@ -138,7 +140,8 @@ async function Settings({ db }: { db: Db }) {
   const { data: fees } = await db.from("ledger_entries").select("amount").eq("kind", "platform_fee");
   const earned = (fees ?? []).reduce((s, r) => s + Number(r.amount), 0);
   return (
-    <form action={saveSettings} className="card space-y-3 max-w-md">
+    <div className="grid md:grid-cols-2 gap-4 items-start">
+    <form action={saveSettings} className="card space-y-3">
       <p className="text-sm">إجمالي رسوم المنصة من الطلبات المستلمة: <b>{egp(earned)}</b></p>
       <div>
         <label className="label">رسوم المنصة لكل طلب مستلم (تتخصم من التاجر)</label>
@@ -154,5 +157,44 @@ async function Settings({ db }: { db: Db }) {
       </div>
       <button className="btn">حفظ</button>
     </form>
+    <TelegramBot />
+    </div>
+  );
+}
+
+async function TelegramBot() {
+  const hasToken = !!process.env.TELEGRAM_BOT_TOKEN;
+  const hasSecret = !!process.env.TELEGRAM_WEBHOOK_SECRET;
+  const h = await headers();
+  const expected = `${process.env.NEXT_PUBLIC_SITE_URL || `https://${h.get("host")}`}/api/telegram/webhook`;
+  let username = "";
+  let hook: { url: string; last_error_message?: string; pending_update_count: number } | null = null;
+  let problem = "";
+  if (hasToken) {
+    try {
+      username = (await tg<{ username: string }>("getMe", {})).username;
+      hook = await tg("getWebhookInfo", {});
+    } catch {
+      problem = "تليجرام رفض التوكن. اتأكد إن TELEGRAM_BOT_TOKEN هو التوكن الجديد من BotFather.";
+    }
+  }
+  const connected = hook?.url === expected;
+  return (
+    <div className="card space-y-3">
+      <h2 className="font-bold">بوت تليجرام</h2>
+      {!hasToken && <p className="text-sm text-red-600">ضيف TELEGRAM_BOT_TOKEN في secrets بتاعة Cloudflare.</p>}
+      {!hasSecret && <p className="text-sm text-red-600">ضيف TELEGRAM_WEBHOOK_SECRET في secrets بتاعة Cloudflare.</p>}
+      {problem && <p className="text-sm text-red-600">{problem}</p>}
+      {username && <p className="text-sm">البوت: <b dir="ltr">@{username}</b></p>}
+      {hook && (
+        <p className={`text-sm ${connected ? "text-green-700" : "text-amber-700"}`}>
+          {connected ? "متوصل بالموقع ✓" : hook.url ? `متوصل بعنوان تاني: ${hook.url}` : "مش متوصل بالموقع لسه"}
+        </p>
+      )}
+      {hook?.last_error_message && <p className="text-xs text-stone-500" dir="ltr">Last error: {hook.last_error_message}</p>}
+      <form action={connectTelegramBot}>
+        <button className="btn" disabled={!hasToken || !hasSecret || !!problem}>{connected ? "إعادة الربط" : "ربط البوت بالموقع"}</button>
+      </form>
+    </div>
   );
 }

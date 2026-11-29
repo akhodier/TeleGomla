@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { tg } from "@/lib/telegram/api";
 
 async function admin() {
   const p = await requireRole("admin");
@@ -44,5 +46,19 @@ export async function saveSettings(formData: FormData) {
     const v = Number(formData.get(key));
     if (Number.isFinite(v) && v >= 0) await db.from("settings").upsert({ key, value: v });
   }
+  revalidatePath("/admin");
+}
+
+/** Points the Telegram bot at this site, using the token and secret saved in the host's secrets. */
+export async function connectTelegramBot() {
+  await admin();
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_WEBHOOK_SECRET) return;
+  const h = await headers();
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || `https://${h.get("host")}`;
+  await tg("setWebhook", {
+    url: `${origin}/api/telegram/webhook`,
+    secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
+    allowed_updates: ["message", "channel_post", "edited_channel_post"],
+  }).catch(() => undefined); // the status card below shows what Telegram reports
   revalidatePath("/admin");
 }
