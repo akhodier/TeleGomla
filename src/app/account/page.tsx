@@ -30,20 +30,20 @@ export default async function Account() {
     <div className="grid md:grid-cols-2 gap-6">
       <section className="space-y-3">
         <div className="card space-y-2">
-          <div className="text-sm text-stone-600">رصيدك</div>
-          <div className="text-3xl font-bold text-emerald-700">{egp(balance)}</div>
+          <div className="text-sm text-ink/70">رصيدك</div>
+          <div className="text-3xl font-bold text-money">{egp(balance)}</div>
           {pending > 0 && <div className="text-sm">منه {egp(pending)} في انتظار التحويل</div>}
           {me.role !== "admin" && <PayoutForm available={balance - pending} />}
         </div>
         <div className="card space-y-1 text-sm">
           <h2 className="font-bold mb-2">الحركات</h2>
           {(ledger ?? []).map((e) => (
-            <div key={e.id} className="flex gap-2 border-b border-stone-100 py-1">
-              <span className="flex-1">{KIND_AR[e.kind] ?? e.kind} <span className="text-stone-500">{e.note}</span></span>
-              <b className={Number(e.amount) < 0 ? "text-red-600" : "text-emerald-700"}>{egp(e.amount)}</b>
+            <div key={e.id} className="flex gap-2 border-b border-ink/12 py-1">
+              <span className="flex-1">{KIND_AR[e.kind] ?? e.kind} <span className="text-ink/60">{e.note}</span></span>
+              <b className={Number(e.amount) < 0 ? "text-danger" : "text-money"}>{egp(e.amount)}</b>
             </div>
           ))}
-          {!ledger?.length && <p className="text-stone-500">لسه مفيش حركات. الأرباح بتنزل لما الطلب يتسلم.</p>}
+          {!ledger?.length && <p className="text-ink/60">لسه مفيش حركات. الأرباح بتنزل لما الطلب يتسلم.</p>}
         </div>
       </section>
       <form action={savePayoutDetails} className="card space-y-3 h-fit">

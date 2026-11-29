@@ -21,13 +21,13 @@ export default async function DealerOrders() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">طلبات المحل</h1>
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-ink/70">
         الطلبات دي اتأكدت مع العميل. اقبل الطلب وجهز الشحنة، والمنصة هتحجز مندوب الشحن وتبعتلك البوليصة.
       </p>
       {orders.map((o) => (
         <OrderCard key={o.id} order={o} role="dealer" productTitle={o.products?.title} showCustomer={false} />
       ))}
-      {!orders.length && <p className="text-sm text-stone-500">لسه مفيش طلبات.</p>}
+      {!orders.length && <p className="text-sm text-ink/60">لسه مفيش طلبات.</p>}
     </div>
   );
 }

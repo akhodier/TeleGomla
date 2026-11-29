@@ -42,12 +42,12 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
           ))}
         </div>
         <h1 className="text-xl font-bold">{p.title}</h1>
-        <p className="text-sm whitespace-pre-line text-stone-700">{p.description}</p>
+        <p className="text-sm whitespace-pre-line text-ink/80">{p.description}</p>
         {p.sizes.length > 0 && <p className="text-sm">المقاسات: {p.sizes.join("، ")}</p>}
         {p.colors.length > 0 && <p className="text-sm">الألوان: {p.colors.join("، ")}</p>}
         <p>سعر الجملة: <b>{egp(p.wholesale_price)}</b></p>
         {mine && (
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-ink/60">
             من قناة {p.source_chat_title ?? "تليجرام"}
             {p.source_chat_username && p.source_message_id && (
               <>
@@ -74,7 +74,7 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
             <label className="flex items-center gap-2"><input type="checkbox" name="in_stock" defaultChecked={p.in_stock} /> متاح عند التاجر</label>
             <div className="flex gap-2">
               <button className="btn">حفظ</button>
-              <button formAction={archiveImport.bind(null, p.id)} formNoValidate className="btn-outline text-red-600">حذف المنتج</button>
+              <button formAction={archiveImport.bind(null, p.id)} formNoValidate className="btn-outline text-danger">حذف المنتج</button>
             </div>
           </form>
         )}
@@ -93,11 +93,11 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
             className="input"
           />
           {mine ? (
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-ink/60">
               التاجر ده مش على المنصة، فانت اللي بتشتري منه وتسلم البضاعة لمندوب بوسطة. بعد التسليم بيتحولك سعر البيع كامل ناقص رسوم المنصة ({egp(fee)} للطلب). الشحن بيتحصل من العميل فوق السعر. لو العميل رفض الاستلام بيتخصم رسوم رفض من رصيدك.
             </p>
           ) : (
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-ink/60">
               ربحك = سعر البيع - سعر الجملة. الشحن بيتحصل من العميل فوق السعر. لو العميل رفض الاستلام بيتخصم رسوم رفض من رصيدك.
             </p>
           )}

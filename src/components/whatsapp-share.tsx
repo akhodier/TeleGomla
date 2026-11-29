@@ -75,7 +75,7 @@ export function WhatsAppShare({
       <button ref={ref} type="button" onClick={share} className={className}>
         {label}
       </button>
-      {note && <span className="text-xs text-stone-500">{note}</span>}
+      {note && <span className="text-xs text-ink/60">{note}</span>}
     </span>
   );
 }

@@ -52,7 +52,7 @@ export default async function ImportPage() {
           راجع كل منتج وحط سعر البيع بتاعك قبل ما يتنشر في متجرك.
         </p>
         <ImportForm />
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-ink/60">
           القنوات الخاصة (اللينك فيه +) مش بتسمح بالقراية دي. ساعتها اعمل Forward للبوستات للبوت من صفحة «منتجات التجار».
         </p>
       </section>
@@ -71,7 +71,7 @@ export default async function ImportPage() {
         {drafts?.length ? (
           <ReviewList products={(drafts ?? []) as Product[]} fee={Number(feeRow?.value ?? 0)} linkBase={linkBase} />
         ) : (
-          <p className="text-sm text-stone-500">مفيش منتجات مستنية. استورد قناة من فوق.</p>
+          <p className="text-sm text-ink/60">مفيش منتجات مستنية. استورد قناة من فوق.</p>
         )}
       </section>
     </div>

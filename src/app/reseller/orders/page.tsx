@@ -30,7 +30,7 @@ export default async function ResellerOrders() {
       {orders.map((o) => (
         <OrderCard key={o.id} order={o} role="reseller" productTitle={o.products?.title} />
       ))}
-      {!orders.length && <p className="text-sm text-stone-500">لسه مفيش طلبات.</p>}
+      {!orders.length && <p className="text-sm text-ink/60">لسه مفيش طلبات.</p>}
     </div>
   );
 }

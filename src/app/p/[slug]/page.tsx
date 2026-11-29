@@ -6,6 +6,7 @@ import { storeFromHost } from "@/lib/store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { egp } from "@/lib/labels";
 import { OrderForm } from "./form";
+import { PriceTag } from "@/components/price-tag";
 
 async function load(slug: string) {
   const db = createAdminClient();
@@ -41,23 +42,26 @@ export default async function PublicProduct({ params }: { params: Promise<{ slug
   return (
     <div className="max-w-xl mx-auto space-y-4">
       {item.store?.store_slug && (
-        <Link href={onStoreHost ? "/" : `/s/${item.store.store_slug}`} className="block text-sm text-emerald-700 font-semibold">
-          → {item.store.store_name ?? "المتجر"}: كل المنتجات
+        <Link href={onStoreHost ? "/" : `/s/${item.store.store_slug}`} className="block font-display text-xl text-ink hover:text-signal">
+          {item.store.store_name ?? "المتجر"}
+          <span className="font-sans text-xs text-ink/60 ms-2">كل المنتجات</span>
         </Link>
       )}
       <div className="flex gap-2 overflow-x-auto snap-x">
         {item.images.map((src) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={src} src={src} alt="" className="h-80 rounded-xl object-cover snap-center" />
+          <img key={src} src={src} alt="" className={`${item.images.length === 1 ? "w-full aspect-[4/5]" : "h-96"} rounded-[14px] object-cover snap-center`} />
         ))}
       </div>
-      <h1 className="text-2xl font-bold">{item.title}</h1>
-      <p className="text-2xl text-emerald-700 font-bold">{egp(item.price)}</p>
-      <p className="whitespace-pre-line text-stone-700">{item.description}</p>
+      <div className="flex items-start gap-4 justify-between">
+        <h1 className="text-3xl">{item.title}</h1>
+        <div className="pt-2 shrink-0"><PriceTag value={item.price} size="lg" /></div>
+      </div>
+      <p className="whitespace-pre-line text-ink/80">{item.description}</p>
       {available ? (
         <OrderForm slug={slug} sizes={item.sizes} colors={item.colors} />
       ) : (
-        <p className="card text-center text-red-600">المنتج ده خلص حاليًا</p>
+        <p className="card text-center text-danger">المنتج ده خلص حاليًا</p>
       )}
     </div>
   );

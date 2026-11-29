@@ -18,7 +18,7 @@ export function LoginForm({ next }: { next?: string }) {
         <label className="label">كلمة السر</label>
         <input name="password" type="password" required className="input" dir="ltr" />
       </div>
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button className="btn w-full" disabled={pending}>دخول</button>
       <p className="text-sm text-center"><Link href="/forgot" className="underline">نسيت كلمة السر؟</Link></p>
     </form>

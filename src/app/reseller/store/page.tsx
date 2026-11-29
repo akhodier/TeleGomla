@@ -30,7 +30,7 @@ export default async function StoreSettings() {
               label="شارك المتجر على واتساب"
             />
           </div>
-          <p className="text-xs text-stone-500">كل منتج بتنشره بيظهر في المتجر. تقدر تخفي أي منتج من صفحة «منتجاتي».</p>
+          <p className="text-xs text-ink/60">كل منتج بتنشره بيظهر في المتجر. تقدر تخفي أي منتج من صفحة «منتجاتي».</p>
         </section>
       )}
 
@@ -50,7 +50,7 @@ export default async function StoreSettings() {
         {reseller.custom_domain ? (
           <p>متجرك شغال على <span dir="ltr">{reseller.custom_domain}</span>.</p>
         ) : (
-          <p className="text-stone-600">عايز متجرك على دومين باسمك (زي sara-fashion.com)؟ كلمنا وهنفعّلهولك كاشتراك مدفوع.</p>
+          <p className="text-ink/70">عايز متجرك على دومين باسمك (زي sara-fashion.com)؟ كلمنا وهنفعّلهولك كاشتراك مدفوع.</p>
         )}
       </section>
     </div>
