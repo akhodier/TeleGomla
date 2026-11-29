@@ -57,7 +57,7 @@ export async function connectTelegramBot() {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || `https://${h.get("host")}`;
   await tg("setWebhook", {
     url: `${origin}/api/telegram/webhook`,
-    secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
+    secret_token: process.env.TELEGRAM_WEBHOOK_SECRET.trim(),
     allowed_updates: ["message", "channel_post", "edited_channel_post"],
   }).catch(() => undefined); // the status card below shows what Telegram reports
   revalidatePath("/admin");
