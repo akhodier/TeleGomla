@@ -6,23 +6,181 @@ import { downloadFile, sendMessage, type TgMessage, type TgUpdate } from "./api"
 const OUT_OF_STOCK = /^(خلص|خلصت|نفذ|نفذت|#نفذ|sold ?out|out)$/i;
 const BACK_IN_STOCK = /^(متاح|رجع|#متاح|available)$/i;
 
-export async function handleUpdate(db: SupabaseClient, update: TgUpdate) {
+export async function handleUpdate(db: SupabaseClient, update: TgUpdate, siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "") {
   const post = update.channel_post ?? update.edited_channel_post;
   if (post) return handleChannelPost(db, post, Boolean(update.edited_channel_post));
-  if (update.message) return handlePrivateMessage(update.message);
+  if (update.message) return handlePrivateMessage(db, update.message, siteUrl);
 }
 
-async function handlePrivateMessage(msg: TgMessage) {
+const RESELLER_HELP = [
+  "عشان تجيب منتج من أي قناة تليجرام:",
+  "اعمل Forward لبوست المنتج (الصور مع الكلام والسعر) هنا للبوت.",
+  "البوت هيضيفه لمنتجاتك على الموقع، وانت تحدد سعر البيع وتعمل لينك.",
+  "لو القناة مانعة الـ Forward: ابعت صور المنتج هنا واكتب في الكلام الوصف وسعر الجملة.",
+].join("\n");
+
+const DEALER_HELP = [
+  "لو انت تاجر وعايز تربط قناتك:",
+  "1) ضيف البوت ده أدمن في قناة الجملة بتاعتك.",
+  "2) انشر في القناة: /link الكود",
+  "الكود موجود في لوحة التاجر على الموقع.",
+  "ولو منتج خلص: اعمل رد على البوست بكلمة «خلص».",
+].join("\n");
+
+async function handlePrivateMessage(db: SupabaseClient, msg: TgMessage, siteUrl: string) {
   if (msg.chat.type !== "private") return;
-  await sendMessage(
-    msg.chat.id,
+  const userId = msg.from?.id ?? msg.chat.id;
+  const reply = (text: string) => sendMessage(msg.chat.id, text, { reply_to_message_id: msg.message_id }).catch(() => {});
+  const text = (msg.text ?? msg.caption ?? "").trim();
+
+  // Reseller links their Telegram account: the site opens t.me/<bot>?start=CODE
+  const start = text.match(/^\/start(?:@\w+)?(?:\s+([A-Z0-9]{6,12}))?$/i);
+  if (start?.[1]) {
+    const { data: reseller } = await db
+      .from("profiles")
+      .select("id")
+      .eq("telegram_link_code", start[1].toUpperCase())
+      .eq("role", "reseller")
+      .maybeSingle();
+    if (!reseller) return reply("الكود ده مش صحيح. افتح الرابط من صفحة المنتجات على الموقع تاني.");
+    await db.from("profiles").update({ telegram_user_id: null }).eq("telegram_user_id", userId);
+    await db.from("profiles").update({ telegram_user_id: userId }).eq("id", reseller.id);
+    return reply(`✅ حسابك اتربط.\n\n${RESELLER_HELP}`);
+  }
+
+  const { data: me } = await db
+    .from("profiles")
+    .select("id")
+    .eq("telegram_user_id", userId)
+    .eq("role", "reseller")
+    .maybeSingle();
+  if (!me) {
+    return reply(
+      ["أهلاً!", "لو انت موزع: اربط حسابك الأول من صفحة «منتجات التجار» على الموقع (زرار «اربط تليجرام»).", "", DEALER_HELP].join("\n"),
+    );
+  }
+  if (!msg.photo?.length) return reply(RESELLER_HELP);
+  await importForReseller(db, me.id, msg, siteUrl, reply);
+}
+
+/** A reseller forwarded (or sent) a product post: save it as their own product. */
+async function importForReseller(
+  db: SupabaseClient,
+  resellerId: string,
+  msg: TgMessage,
+  siteUrl: string,
+  reply: (text: string) => Promise<unknown>,
+) {
+  const origin = msg.forward_origin?.type === "channel" ? msg.forward_origin : null;
+  const chat = origin?.chat ?? msg.forward_from_chat ?? null;
+  const sourceMessageId = origin?.message_id ?? msg.forward_from_message_id ?? null;
+  const productLink = (id: string) => `${siteUrl}/reseller/products/${id}`;
+
+  // The channel belongs to a dealer on the platform: point to the catalog product
+  if (chat) {
+    const { data: dealer } = await db.from("profiles").select("id").eq("telegram_chat_id", chat.id).eq("role", "dealer").maybeSingle();
+    if (dealer) {
+      if (msg.media_group_id && !msg.caption) return; // reply once per album
+      const { data: post } = await db
+        .from("telegram_posts")
+        .select("id, media_group_id")
+        .eq("chat_id", chat.id)
+        .eq("message_id", sourceMessageId ?? -1)
+        .maybeSingle();
+      let product: { id: string } | null = null;
+      if (post) {
+        const q = db.from("products").select("id").eq("dealer_id", dealer.id).eq("status", "active");
+        ({ data: product } = await (post.media_group_id ? q.eq("media_group_id", post.media_group_id) : q.eq("source_post_id", post.id)).maybeSingle());
+      }
+      return reply(
+        product
+          ? `التاجر ده موجود على المنصة، والمنتج في الكتالوج:\n${productLink(product.id)}`
+          : "القناة دي تبع تاجر موجود على المنصة. دور على المنتج في «منتجات التجار» على الموقع.",
+      );
+    }
+  }
+
+  const largest = msg.photo![msg.photo!.length - 1];
+  const imageUrl = await storePhoto(db, `r-${resellerId}`, largest.file_id, largest.file_unique_id);
+
+  let existing: { id: string; images: string[] } | null = null;
+  if (msg.media_group_id) {
+    const { data } = await db
+      .from("products")
+      .select("id, images")
+      .eq("reseller_id", resellerId)
+      .eq("media_group_id", msg.media_group_id)
+      .maybeSingle();
+    existing = data;
+  } else if (chat && sourceMessageId) {
+    const { data } = await db
+      .from("products")
+      .select("id, images")
+      .eq("reseller_id", resellerId)
+      .eq("source_chat_id", chat.id)
+      .eq("source_message_id", sourceMessageId)
+      .maybeSingle();
+    existing = data;
+  }
+
+  const caption = msg.caption?.trim() ?? "";
+  const parsed = caption ? await parsePost(caption) : null;
+  if (parsed && !parsed.is_product && !existing) {
+    return reply("البوست ده مش شكله منتج. ابعت بوست فيه صور المنتج وسعره.");
+  }
+  const fields =
+    parsed?.is_product
+      ? {
+          title: parsed.title || "منتج",
+          description: cleanDescription(parsed.description),
+          category: parsed.category,
+          wholesale_price: parsed.wholesale_price ?? 0,
+          suggested_price: parsed.suggested_price,
+          sizes: parsed.sizes,
+          colors: parsed.colors,
+        }
+      : {};
+
+  if (existing) {
+    const images = existing.images.includes(imageUrl) ? existing.images : [...existing.images, imageUrl];
+    await db.from("products").update({ ...fields, images }).eq("id", existing.id);
+    if (!msg.media_group_id) await reply(`المنتج ده عندك بالفعل:\n${productLink(existing.id)}`);
+    return;
+  }
+
+  const row: Record<string, unknown> = {
+    reseller_id: resellerId,
+    dealer_id: null,
+    media_group_id: msg.media_group_id ?? null,
+    title: "منتج جديد",
+    wholesale_price: 0,
+    images: [imageUrl],
+    status: "active",
+    source_chat_id: chat?.id ?? null,
+    source_chat_title: chat?.title ?? null,
+    source_chat_username: chat?.username ?? null,
+    source_message_id: sourceMessageId,
+    ...fields,
+  };
+  const { data: created, error } = await db.from("products").insert(row).select("id").single();
+  if (error?.code === "23505" && msg.media_group_id) {
+    // Another photo of the same album created it first: append our image
+    const { data } = await db
+      .from("products")
+      .select("id, images")
+      .eq("reseller_id", resellerId)
+      .eq("media_group_id", msg.media_group_id)
+      .single();
+    if (data) await db.from("products").update({ ...fields, images: [...data.images, imageUrl] }).eq("id", data.id);
+    return;
+  }
+  if (error) throw error;
+  const from = chat?.title ? ` من «${chat.title}»` : "";
+  await reply(
     [
-      "أهلاً! عشان تربط قناتك:",
-      "1) ضيف البوت ده أدمن في قناة الجملة بتاعتك.",
-      "2) انشر في القناة: /link الكود",
-      "الكود موجود في لوحة التاجر على الموقع.",
-      "بعد كده أي بوست فيه صور وسعر هيتحول لمنتج مسودة تقدر تنشره بضغطة.",
-      "ولو منتج خلص: اعمل رد على البوست بكلمة «خلص».",
+      `✅ المنتج اتضاف لمنتجاتك${from}.`,
+      "افتح الرابط، راجع سعر الجملة والمقاسات، وحدد سعر البيع عشان تعمل لينك للعميل:",
+      productLink(created.id),
     ].join("\n"),
   );
 }
@@ -157,8 +315,8 @@ async function handleChannelPost(db: SupabaseClient, msg: TgMessage, edited: boo
   }
 }
 
-async function storePhoto(db: SupabaseClient, dealerId: string, fileId: string, uniqueId: string) {
-  const path = `${dealerId}/${uniqueId}.jpg`;
+async function storePhoto(db: SupabaseClient, folder: string, fileId: string, uniqueId: string) {
+  const path = `${folder}/${uniqueId}.jpg`;
   const { bytes } = await downloadFile(fileId);
   const { error } = await db.storage
     .from("product-images")

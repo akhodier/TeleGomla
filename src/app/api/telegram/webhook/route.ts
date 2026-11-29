@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   }
   const update = (await request.json()) as TgUpdate;
   try {
-    await handleUpdate(createAdminClient(), update);
+    await handleUpdate(createAdminClient(), update, process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin);
   } catch (error) {
     // Return 200 anyway so Telegram doesn't retry the same update forever
     console.error("telegram update failed", update.update_id, error);

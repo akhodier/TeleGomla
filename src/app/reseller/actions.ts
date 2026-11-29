@@ -58,3 +58,40 @@ export async function createManualOrder(_: unknown, formData: FormData) {
   if ("error" in result) return result;
   redirect("/reseller/orders");
 }
+
+const list = (v: FormDataEntryValue | null) =>
+  String(v ?? "")
+    .split(/[،,\-\n]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** Reseller fixes the details of a product they imported from Telegram. */
+export async function updateImport(productId: string, formData: FormData) {
+  const reseller = await requireRole("reseller");
+  const supabase = await createClient();
+  const wholesale = Number(formData.get("wholesale_price"));
+  if (!(wholesale > 0)) throw new Error("اكتب سعر الجملة اللي هتشتري بيه");
+  const { error } = await supabase
+    .from("products")
+    .update({
+      title: String(formData.get("title") ?? "").trim() || "منتج",
+      description: String(formData.get("description") ?? "").trim(),
+      wholesale_price: wholesale,
+      sizes: list(formData.get("sizes")),
+      colors: list(formData.get("colors")),
+      in_stock: formData.get("in_stock") === "on",
+    })
+    .eq("id", productId)
+    .eq("reseller_id", reseller.id);
+  if (error) throw error;
+  revalidatePath(`/reseller/products/${productId}`);
+  revalidatePath("/reseller");
+}
+
+export async function archiveImport(productId: string) {
+  const reseller = await requireRole("reseller");
+  const supabase = await createClient();
+  await supabase.from("products").update({ status: "archived" }).eq("id", productId).eq("reseller_id", reseller.id);
+  revalidatePath("/reseller");
+  redirect("/reseller");
+}

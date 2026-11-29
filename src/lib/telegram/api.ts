@@ -14,7 +14,14 @@ export interface TgMessage {
   photo?: TgPhotoSize[];
   media_group_id?: string;
   reply_to_message?: TgMessage;
+  from?: { id: number; first_name?: string; username?: string };
+  /** Set when the message was forwarded from a channel (Bot API 7.0+) */
+  forward_origin?: { type: string; chat?: TgChat; message_id?: number };
+  /** Older forward fields, still sent alongside forward_origin */
+  forward_from_chat?: TgChat;
+  forward_from_message_id?: number;
 }
+export interface TgChat { id: number; type: string; title?: string; username?: string }
 export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
@@ -41,6 +48,6 @@ export async function downloadFile(fileId: string): Promise<{ bytes: ArrayBuffer
   return { bytes: await res.arrayBuffer(), path: file.file_path };
 }
 
-export function sendMessage(chatId: number, text: string) {
-  return tg("sendMessage", { chat_id: chatId, text });
+export function sendMessage(chatId: number, text: string, extra: Record<string, unknown> = {}) {
+  return tg("sendMessage", { chat_id: chatId, text, ...extra });
 }

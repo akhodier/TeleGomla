@@ -1,6 +1,6 @@
-import { ORDER_STATUS_AR, TRANSITIONS, egp } from "@/lib/labels";
+import { egp, statusLabel, transitionsFor } from "@/lib/labels";
 import type { Order, OrderStatus, Role } from "@/lib/types";
-import { changeOrderStatus } from "@/app/orders/actions";
+import { changeOrderStatus, markReadyForPickup } from "@/app/orders/actions";
 
 const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
   confirmed: "كلمت العميل وأكد",
@@ -25,10 +25,13 @@ export function OrderCard({
   showCustomer?: boolean;
   extra?: React.ReactNode;
 }) {
-  const next = (TRANSITIONS[role === "admin" ? "admin" : role][order.status] ?? []).filter(
-    // Admin ships through the courier button, not the plain status button
-    (s) => !(role === "admin" && s === "shipped"),
+  const selfSourced = !order.dealer_id;
+  const next = transitionsFor(role, order).filter(
+    // Admin ships through the courier button, not the plain status button.
+    // A reseller marks their own import ready with the pickup form below.
+    (s) => !(role === "admin" && s === "shipped") && !(role === "reseller" && selfSourced && s === "accepted"),
   );
+  const askPickup = role === "reseller" && selfSourced && order.status === "confirmed";
   const margin = (Number(order.selling_price) - Number(order.wholesale_price)) * order.quantity;
   const cod = Number(order.selling_price) * order.quantity + Number(order.shipping_fee);
 
@@ -36,7 +39,8 @@ export function OrderCard({
     <div className="card space-y-2 text-sm">
       <div className="flex items-center gap-2 flex-wrap">
         <b dir="ltr">#{order.code}</b>
-        <span className="badge">{ORDER_STATUS_AR[order.status]}</span>
+        <span className="badge">{statusLabel(order)}</span>
+        {selfSourced && <span className="badge bg-sky-100 text-sky-700">الموزع بيجيب البضاعة</span>}
         <span className="flex-1" />
         <span className="text-stone-500">{new Date(order.created_at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}</span>
       </div>
@@ -62,6 +66,13 @@ export function OrderCard({
         {role === "admin" && <span>التحصيل {egp(cod)} · رسوم المنصة {egp(order.platform_fee)}</span>}
         {order.tracking_number && <span>بوليصة {order.tracking_number}</span>}
       </div>
+      {order.pickup_address && role !== "dealer" && <div className="text-xs">الاستلام من: {order.pickup_address}</div>}
+      {askPickup && (
+        <form action={markReadyForPickup.bind(null, order.id)} className="flex gap-2 flex-wrap items-center">
+          <input name="pickup_address" required minLength={5} placeholder="عنوان استلام البضاعة (عندك أو عند التاجر)" className="input flex-1 min-w-56" />
+          <button className="btn">البضاعة جاهزة للشحن</button>
+        </form>
+      )}
       {(next.length > 0 || extra) && (
         <div className="flex gap-2 flex-wrap">
           {next.map((to) => (
