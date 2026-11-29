@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { signIn } from "../auth/actions";
 
 export function LoginForm({ next }: { next?: string }) {
@@ -19,6 +20,7 @@ export function LoginForm({ next }: { next?: string }) {
       </div>
       {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
       <button className="btn w-full" disabled={pending}>دخول</button>
+      <p className="text-sm text-center"><Link href="/forgot" className="underline">نسيت كلمة السر؟</Link></p>
     </form>
   );
 }

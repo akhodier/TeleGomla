@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +47,10 @@ export default async function Account() {
         </div>
       </section>
       <form action={savePayoutDetails} className="card space-y-3 h-fit">
-        <h2 className="font-bold">بياناتي وطريقة التحويل</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">بياناتي وطريقة التحويل</h2>
+          <Link href="/account/password" className="text-sm underline">تغيير كلمة السر</Link>
+        </div>
         <div>
           <label className="label">الاسم</label>
           <input name="full_name" defaultValue={me.full_name} className="input" />
