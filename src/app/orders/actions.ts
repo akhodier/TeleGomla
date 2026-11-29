@@ -5,7 +5,7 @@ import { getProfile } from "@/lib/auth";
 import { transitionsFor } from "@/lib/labels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Order, OrderStatus } from "@/lib/types";
-import { createBostaDelivery } from "@/lib/bosta";
+import { redirect } from "next/navigation";
 
 export async function changeOrderStatus(orderId: string, to: OrderStatus, note?: string) {
   const profile = await getProfile();
@@ -27,6 +27,8 @@ export async function changeOrderStatus(orderId: string, to: OrderStatus, note?:
     .eq("id", orderId)
     .eq("status", order.status)
     .select("id");
+  // Confirming charges the platform fee from the prepaid balance (see charge_order_fee)
+  if (error?.message.includes("insufficient_balance")) redirect("/account?need=topup");
   if (error) throw error;
   if (!updated?.length) throw new Error("Order changed, refresh and try again");
 
@@ -34,33 +36,19 @@ export async function changeOrderStatus(orderId: string, to: OrderStatus, note?:
   revalidateAll();
 }
 
-/** Reseller import: the reseller has the item and says where Bosta should pick it up. */
-export async function markReadyForPickup(orderId: string, formData: FormData) {
+/** Whoever ships the order (dealer, or the reseller for their own imports) records the courier and tracking number. */
+export async function markShipped(orderId: string, formData: FormData) {
   const profile = await getProfile();
   if (!profile) throw new Error("Not signed in");
-  const pickup = String(formData.get("pickup_address") ?? "").trim();
-  if (pickup.length < 5) throw new Error("اكتب عنوان الاستلام");
+  const courier = String(formData.get("courier") ?? "").trim() || null;
+  const tracking = String(formData.get("tracking") ?? "").trim() || null;
   const db = createAdminClient();
-  const { data: order } = await db.from("orders").select("reseller_id, dealer_id").eq("id", orderId).single();
-  if (!order || order.dealer_id || (order.reseller_id !== profile.id && profile.role !== "admin")) throw new Error("Not your order");
-  await db.from("orders").update({ pickup_address: pickup }).eq("id", orderId);
-  await changeOrderStatus(orderId, "accepted", `الاستلام من: ${pickup}`);
-}
-
-/** Admin: book the courier for an accepted order, then mark it shipped. */
-export async function bookCourier(orderId: string) {
-  const profile = await getProfile();
-  if (profile?.role !== "admin") throw new Error("Admins only");
-  const db = createAdminClient();
-  const { data: order } = await db.from("orders").select("*, products(title)").eq("id", orderId).single();
-  if (!order || order.status !== "accepted") throw new Error("Order must be ready for pickup first");
-
-  const booking = await createBostaDelivery(order);
-  await db
-    .from("orders")
-    .update({ courier: booking.courier, courier_delivery_id: booking.deliveryId, tracking_number: booking.trackingNumber })
-    .eq("id", orderId);
-  await changeOrderStatus(orderId, "shipped", booking.note);
+  const { data: order } = await db.from("orders").select("*").eq("id", orderId).single<Order>();
+  if (!order || !transitionsFor(profile.role, order).includes("shipped")) throw new Error("Not allowed");
+  if (profile.role === "dealer" && order.dealer_id !== profile.id) throw new Error("Not your order");
+  if (profile.role === "reseller" && order.reseller_id !== profile.id) throw new Error("Not your order");
+  await db.from("orders").update({ courier, tracking_number: tracking }).eq("id", orderId);
+  await changeOrderStatus(orderId, "shipped", [courier, tracking].filter(Boolean).join(" - ") || undefined);
 }
 
 function revalidateAll() {

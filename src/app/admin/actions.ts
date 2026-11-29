@@ -18,34 +18,26 @@ export async function setDealerApproved(dealerId: string, approved: boolean) {
   revalidatePath("/admin");
 }
 
-export async function setTracking(orderId: string, formData: FormData) {
+export async function approveTopup(topupId: string) {
   const db = await admin();
-  await db.from("orders").update({ tracking_number: String(formData.get("tracking") ?? "").trim() || null }).eq("id", orderId);
+  await db.from("topups").update({ status: "approved" }).eq("id", topupId).eq("status", "requested");
   revalidatePath("/admin");
 }
 
-export async function markPayoutPaid(payoutId: string, formData: FormData) {
+export async function rejectTopup(topupId: string) {
   const db = await admin();
-  await db
-    .from("payouts")
-    .update({ status: "paid", reference: String(formData.get("reference") ?? "").trim() || null })
-    .eq("id", payoutId)
-    .eq("status", "requested");
-  revalidatePath("/admin");
-}
-
-export async function rejectPayout(payoutId: string) {
-  const db = await admin();
-  await db.from("payouts").update({ status: "rejected" }).eq("id", payoutId).eq("status", "requested");
+  await db.from("topups").update({ status: "rejected" }).eq("id", topupId).eq("status", "requested");
   revalidatePath("/admin");
 }
 
 export async function saveSettings(formData: FormData) {
   const db = await admin();
-  for (const key of ["platform_fee_per_order", "default_shipping_fee", "refusal_fee"]) {
+  for (const key of ["platform_fee_per_order", "free_orders", "default_shipping_fee"]) {
     const v = Number(formData.get(key));
     if (Number.isFinite(v) && v >= 0) await db.from("settings").upsert({ key, value: v });
   }
+  const instructions = String(formData.get("topup_instructions") ?? "").trim();
+  if (instructions) await db.from("settings").upsert({ key: "topup_instructions", value: instructions });
   revalidatePath("/admin");
 }
 

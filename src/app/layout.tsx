@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             {profile ? (
               <>
                 <Link href={homeFor(profile.role)} className="hover:text-tag">لوحتي</Link>
-                <Link href="/account" className="hover:text-tag">حسابي وأرباحي</Link>
+                <Link href="/account" className="hover:text-tag">حسابي ورصيدي</Link>
                 <form action="/auth/signout" method="post">
                   <button className="text-white/60 hover:text-white">خروج</button>
                 </form>

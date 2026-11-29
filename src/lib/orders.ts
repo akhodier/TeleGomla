@@ -70,11 +70,14 @@ export async function createOrderFromListing(
       wholesale_price: product.wholesale_price,
       selling_price: listing.selling_price,
       shipping_fee: await setting(db, "default_shipping_fee", 70),
-      platform_fee: await setting(db, "platform_fee_per_order", 15),
+      // The platform fee is charged from the reseller's balance when the order is confirmed
       status: opts.confirmed ? "confirmed" : "new",
     })
     .select("id, code")
     .single();
+  if (error?.message.includes("insufficient_balance")) {
+    return { error: "رصيدك مش مكفي رسوم الطلب. اشحن رصيدك من صفحة «حسابي» وسجل الطلب تاني." };
+  }
   if (error || !order) {
     console.error("order insert failed", error);
     return { error: "حصلت مشكلة، حاول تاني" };

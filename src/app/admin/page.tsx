@@ -2,14 +2,13 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OrderCard } from "@/components/order-card";
-import { bookCourier } from "@/app/orders/actions";
 import { egp, ORDER_STATUS_AR } from "@/lib/labels";
 import type { Order, OrderStatus, Profile } from "@/lib/types";
-import { connectTelegramBot, markPayoutPaid, rejectPayout, saveSettings, setDealerApproved, setTracking } from "./actions";
+import { approveTopup, connectTelegramBot, rejectTopup, saveSettings, setDealerApproved } from "./actions";
 import { tg } from "@/lib/telegram/api";
 import { headers } from "next/headers";
 
-const TABS = { orders: "الطلبات", dealers: "التجار", payouts: "التحويلات", settings: "الإعدادات" } as const;
+const TABS = { orders: "الطلبات", dealers: "التجار", topups: "شحن الرصيد", settings: "الإعدادات" } as const;
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; status?: string }> }) {
   const me = await requireRole("admin");
@@ -27,7 +26,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </nav>
       {tab === "orders" && <Orders db={db} status={status as OrderStatus | undefined} />}
       {tab === "dealers" && <Dealers db={db} />}
-      {tab === "payouts" && <Payouts db={db} />}
+      {tab === "topups" && <Topups db={db} />}
       {tab === "settings" && <Settings db={db} />}
     </div>
   );
@@ -56,21 +55,6 @@ async function Orders({ db, status }: { db: Db; status?: OrderStatus }) {
           order={o}
           role="admin"
           productTitle={o.products?.title}
-          extra={
-            <>
-              {o.status === "accepted" && (
-                <form action={bookCourier.bind(null, o.id)}>
-                  <button className="btn">حجز بوسطة وشحن</button>
-                </form>
-              )}
-              {o.status === "shipped" && (
-                <form action={setTracking.bind(null, o.id)} className="flex gap-1">
-                  <input name="tracking" defaultValue={o.tracking_number ?? ""} placeholder="رقم البوليصة" className="input w-36" />
-                  <button className="btn-outline">حفظ</button>
-                </form>
-              )}
-            </>
-          }
         />
       ))}
       {!orders.length && <p className="text-sm text-ink/60">مفيش طلبات.</p>}
@@ -98,38 +82,36 @@ async function Dealers({ db }: { db: Db }) {
   );
 }
 
-async function Payouts({ db }: { db: Db }) {
+async function Topups({ db }: { db: Db }) {
   const { data } = await db
-    .from("payouts")
-    .select("*, profiles(full_name, store_name, role, phone)")
+    .from("topups")
+    .select("*, profiles(full_name, store_name, phone)")
     .order("created_at", { ascending: false })
     .limit(100);
   return (
     <div className="space-y-2">
-      {(data ?? []).map((p) => {
-        const who = p.profiles as { full_name: string; store_name: string | null; role: string; phone: string | null };
+      <p className="text-sm text-ink/70">راجع إن التحويل وصلك على إنستاباي أو المحفظة قبل ما توافق.</p>
+      {(data ?? []).map((t) => {
+        const who = t.profiles as { full_name: string; store_name: string | null; phone: string | null };
         return (
-          <div key={p.id} className="card text-sm space-y-1">
-            <div className="flex gap-2">
-              <b className="flex-1">{who.store_name || who.full_name} ({who.role === "dealer" ? "تاجر" : "موزع"})</b>
-              <b>{egp(p.amount)}</b>
+          <div key={t.id} className="card text-sm flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-48">
+              <b>{who.store_name || who.full_name}</b> <span dir="ltr" className="text-ink/60">{who.phone}</span>
+              <div className="text-ink/70">{t.method === "wallet" ? "محفظة" : "إنستاباي"}: <span dir="ltr">{t.reference}</span></div>
             </div>
-            <div className="text-ink/70">{p.method} · <span dir="ltr">{p.details}</span> · {p.status}</div>
-            {p.status === "requested" && (
+            <b className="font-display text-xl">{egp(t.amount)}</b>
+            {t.status === "requested" ? (
               <div className="flex gap-2">
-                <form action={markPayoutPaid.bind(null, p.id)} className="flex gap-1">
-                  <input name="reference" placeholder="رقم العملية" className="input w-40" />
-                  <button className="btn">اتحول</button>
-                </form>
-                <form action={rejectPayout.bind(null, p.id)}>
-                  <button className="btn-outline text-danger">رفض</button>
-                </form>
+                <form action={approveTopup.bind(null, t.id)}><button className="btn">وصل، ضيف الرصيد</button></form>
+                <form action={rejectTopup.bind(null, t.id)}><button className="btn-outline text-danger">رفض</button></form>
               </div>
+            ) : (
+              <span className="badge">{t.status === "approved" ? "اتضاف" : "مرفوض"}</span>
             )}
           </div>
         );
       })}
-      {!data?.length && <p className="text-sm text-ink/60">مفيش طلبات تحويل.</p>}
+      {!data?.length && <p className="text-sm text-ink/60">مفيش طلبات شحن رصيد.</p>}
     </div>
   );
 }
@@ -137,23 +119,27 @@ async function Payouts({ db }: { db: Db }) {
 async function Settings({ db }: { db: Db }) {
   const { data } = await db.from("settings").select("*");
   const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? "";
-  const { data: fees } = await db.from("ledger_entries").select("amount").eq("kind", "platform_fee");
-  const earned = (fees ?? []).reduce((s, r) => s + Number(r.amount), 0);
+  const { data: fees } = await db.from("ledger_entries").select("amount").eq("kind", "platform_fee").not("profile_id", "is", null);
+  const earned = -(fees ?? []).reduce((s, r) => s + Number(r.amount), 0);
   return (
     <div className="grid md:grid-cols-2 gap-4 items-start">
     <form action={saveSettings} className="card space-y-3">
-      <p className="text-sm">إجمالي رسوم المنصة من الطلبات المستلمة: <b>{egp(earned)}</b></p>
+      <p className="text-sm">إجمالي الرسوم اللي اتخصمت من أرصدة الموزعين: <b>{egp(earned)}</b></p>
       <div>
-        <label className="label">رسوم المنصة لكل طلب مستلم (تتخصم من التاجر)</label>
+        <label className="label">رسوم المنصة لكل طلب (بتتخصم من رصيد الموزع لما يأكد الطلب)</label>
         <input name="platform_fee_per_order" type="number" min={0} defaultValue={get("platform_fee_per_order")} className="input" />
       </div>
       <div>
-        <label className="label">مصاريف الشحن على العميل</label>
+        <label className="label">عدد الطلبات المجانية لكل موزع جديد</label>
+        <input name="free_orders" type="number" min={0} defaultValue={get("free_orders")} className="input" />
+      </div>
+      <div>
+        <label className="label">مصاريف الشحن المقترحة على العميل</label>
         <input name="default_shipping_fee" type="number" min={0} defaultValue={get("default_shipping_fee")} className="input" />
       </div>
       <div>
-        <label className="label">رسوم الرفض عند الاستلام (تتخصم من الموزع)</label>
-        <input name="refusal_fee" type="number" min={0} defaultValue={get("refusal_fee")} className="input" />
+        <label className="label">تعليمات شحن الرصيد (رقم إنستاباي أو المحفظة اللي الموزعين يحولوا عليه)</label>
+        <textarea name="topup_instructions" rows={3} defaultValue={String(get("topup_instructions"))} className="input" />
       </div>
       <button className="btn">حفظ</button>
     </form>

@@ -109,30 +109,19 @@ async function signup(browser, role, name, extra = {}) {
   await dealer.getByRole("button", { name: "قبول وتجهيز" }).click();
   await dealer.waitForTimeout(800);
 
-  // 9. admin books courier and marks delivered
-  await admin.goto(`${BASE}/admin`);
-  await admin.getByRole("button", { name: "حجز بوسطة وشحن" }).click();
-  await admin.waitForTimeout(800);
-  await admin.reload();
-  await admin.getByRole("button", { name: "اتسلم" }).click();
-  await admin.waitForTimeout(800);
-  await admin.screenshot({ path: `${SHOTS}/9-admin-orders.png`, fullPage: true });
+  // 9. dealer ships with their own courier and marks it delivered
+  await dealer.reload();
+  await dealer.fill('input[name="tracking"]', "BOS-1");
+  await dealer.getByRole("button", { name: "اتشحن" }).click();
+  await dealer.waitForTimeout(800);
+  await dealer.reload();
+  await dealer.getByRole("button", { name: "اتسلم" }).click();
+  await dealer.waitForTimeout(800);
+  await dealer.screenshot({ path: `${SHOTS}/9-dealer-delivered.png`, fullPage: true });
 
-  // 10. balances + payout
-  console.log("balances:", sql(`select p.full_name || '=' || b.balance from balances b join profiles p on p.id=b.profile_id order by 1`));
-  await res.goto(`${BASE}/account`);
-  await res.fill('input[name="payout_details"]', "01111111111");
-  await res.getByRole("button", { name: "حفظ" }).click();
-  await res.waitForTimeout(800);
-  await res.reload();
-  await res.getByRole("button", { name: "اطلب تحويل" }).click();
-  await res.waitForSelector("text=طلب التحويل وصل");
-  await res.screenshot({ path: `${SHOTS}/10-reseller-account.png`, fullPage: true });
-  await admin.goto(`${BASE}/admin?tab=payouts`);
-  await admin.fill('input[name="reference"]', "IP-777");
-  await admin.getByRole("button", { name: "اتحول" }).click();
-  await admin.waitForTimeout(800);
-  console.log("after payout:", sql(`select p.full_name || '=' || b.balance from balances b join profiles p on p.id=b.profile_id order by 1`));
+  // 10. the platform only took its fee (the first orders are free)
+  console.log("order:", sql(`select status || ' fee=' || platform_fee || ' tracking=' || tracking_number from orders limit 1`));
+  console.log("ledger:", sql(`select kind || '=' || amount from ledger_entries order by id`));
 
   // 11. stock update via Telegram reply
   console.log("soldout", await hook({ update_id: 4, channel_post: { message_id: 13, chat, text: "خلص", reply_to_message: { message_id: 11, chat } } }));
