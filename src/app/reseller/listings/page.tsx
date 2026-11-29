@@ -64,9 +64,9 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
                 <div className="font-semibold">{p.title}</div>
                 <div>
                   بيع {egp(l.selling_price)} · {own ? `جملة ${egp(p.wholesale_price)}` : `ربح ${egp(profit)}`}
-                  {(!p.in_stock || p.status !== "active") && <span className="badge bg-red-100 text-red-700 mr-2">مش متاح</span>}
-                  {!l.in_store && <span className="badge bg-stone-100 text-stone-600 mr-2">مخفي من المتجر</span>}
-                  {l.share_count > 0 && <span className="badge bg-emerald-100 text-emerald-700 mr-2">اتشارك {l.share_count}×</span>}
+                  {(!p.in_stock || p.status !== "active") && <span className="badge bg-danger/10 text-danger mr-2">مش متاح</span>}
+                  {!l.in_store && <span className="badge bg-ink/5 text-ink/70 mr-2">مخفي من المتجر</span>}
+                  {l.share_count > 0 && <span className="badge bg-money/10 text-money mr-2">اتشارك {l.share_count}×</span>}
                 </div>
               </div>
               <WhatsAppShare
@@ -82,13 +82,13 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
                 <button className="btn-outline text-xs">{l.in_store ? "إخفاء من المتجر" : "إظهار في المتجر"}</button>
               </form>
               <form action={deleteListing.bind(null, l.id)}>
-                <button className="btn-outline text-xs text-red-600">حذف</button>
+                <button className="btn-outline text-xs text-danger">حذف</button>
               </form>
             </div>
           );
         })}
         {!all.length && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-ink/60">
             لسه ما ضفتش منتجات. <Link href="/reseller/import" className="underline">استورد من قناة تليجرام</Link> أو اختار من{" "}
             <Link href="/reseller" className="underline">منتجات التجار</Link>.
           </p>

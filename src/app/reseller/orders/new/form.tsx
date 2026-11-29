@@ -22,7 +22,7 @@ export function ManualOrderForm({ listings }: { listings: Option[] }) {
         </select>
       </div>
       <OrderFields key={id} sizes={current?.sizes ?? []} colors={current?.colors ?? []} />
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button className="btn" disabled={pending || !listings.length}>تسجيل الطلب (متأكد)</button>
     </form>
   );

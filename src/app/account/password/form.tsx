@@ -16,7 +16,7 @@ export function PasswordForm() {
         <label className="label">اكتبها تاني</label>
         <input name="confirm" type="password" minLength={8} required className="input" dir="ltr" />
       </div>
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button className="btn w-full" disabled={pending}>حفظ</button>
     </form>
   );

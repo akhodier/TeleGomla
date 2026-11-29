@@ -5,7 +5,7 @@ import { importChannel, refreshChannel, removeChannel, type ImportState } from "
 
 function Result({ state }: { state: ImportState }) {
   if (!state) return null;
-  return state.error ? <p className="text-sm text-red-600">{state.error}</p> : <p className="text-sm text-emerald-700">{state.message}</p>;
+  return state.error ? <p className="text-sm text-danger">{state.error}</p> : <p className="text-sm text-money">{state.message}</p>;
 }
 
 export function ImportForm() {
@@ -39,7 +39,7 @@ export function ChannelRow({
         {channel.photo_url && <img src={channel.photo_url} alt="" className="h-9 w-9 rounded-full object-cover" />}
         <div className="flex-1">
           <div className="font-semibold">{channel.title ?? channel.username}</div>
-          <a href={`https://t.me/${channel.username}`} target="_blank" rel="noreferrer" className="text-xs text-stone-500" dir="ltr">
+          <a href={`https://t.me/${channel.username}`} target="_blank" rel="noreferrer" className="text-xs text-ink/60" dir="ltr">
             @{channel.username}
           </a>
         </div>
@@ -53,7 +53,7 @@ export function ChannelRow({
           </form>
         )}
         <form action={removeChannel.bind(null, channel.username)}>
-          <button className="btn-outline text-xs text-red-600">شيل القناة</button>
+          <button className="btn-outline text-xs text-danger">شيل القناة</button>
         </form>
       </div>
       <Result state={state} />

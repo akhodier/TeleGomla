@@ -45,7 +45,7 @@ async function Orders({ db, status }: { db: Db; status?: OrderStatus }) {
       <div className="flex gap-1 flex-wrap text-xs">
         <Link href="/admin?tab=orders" className="badge">الكل</Link>
         {(Object.keys(ORDER_STATUS_AR) as OrderStatus[]).map((s) => (
-          <Link key={s} href={`/admin?tab=orders&status=${s}`} className={`badge ${status === s ? "bg-emerald-100" : ""}`}>
+          <Link key={s} href={`/admin?tab=orders&status=${s}`} className={`badge ${status === s ? "bg-money/10" : ""}`}>
             {ORDER_STATUS_AR[s]}
           </Link>
         ))}
@@ -73,7 +73,7 @@ async function Orders({ db, status }: { db: Db; status?: OrderStatus }) {
           }
         />
       ))}
-      {!orders.length && <p className="text-sm text-stone-500">مفيش طلبات.</p>}
+      {!orders.length && <p className="text-sm text-ink/60">مفيش طلبات.</p>}
     </div>
   );
 }
@@ -90,7 +90,7 @@ async function Dealers({ db }: { db: Db }) {
             {d.telegram_chat_id ? "قناة تليجرام مربوطة" : "القناة مش مربوطة"} · {d.approved ? "موافق عليه" : "تحت المراجعة"}
           </div>
           <form action={setDealerApproved.bind(null, d.id, !d.approved)}>
-            <button className={d.approved ? "btn-outline text-red-600" : "btn"}>{d.approved ? "إيقاف" : "موافقة"}</button>
+            <button className={d.approved ? "btn-outline text-danger" : "btn"}>{d.approved ? "إيقاف" : "موافقة"}</button>
           </form>
         </div>
       ))}
@@ -114,7 +114,7 @@ async function Payouts({ db }: { db: Db }) {
               <b className="flex-1">{who.store_name || who.full_name} ({who.role === "dealer" ? "تاجر" : "موزع"})</b>
               <b>{egp(p.amount)}</b>
             </div>
-            <div className="text-stone-600">{p.method} · <span dir="ltr">{p.details}</span> · {p.status}</div>
+            <div className="text-ink/70">{p.method} · <span dir="ltr">{p.details}</span> · {p.status}</div>
             {p.status === "requested" && (
               <div className="flex gap-2">
                 <form action={markPayoutPaid.bind(null, p.id)} className="flex gap-1">
@@ -122,14 +122,14 @@ async function Payouts({ db }: { db: Db }) {
                   <button className="btn">اتحول</button>
                 </form>
                 <form action={rejectPayout.bind(null, p.id)}>
-                  <button className="btn-outline text-red-600">رفض</button>
+                  <button className="btn-outline text-danger">رفض</button>
                 </form>
               </div>
             )}
           </div>
         );
       })}
-      {!data?.length && <p className="text-sm text-stone-500">مفيش طلبات تحويل.</p>}
+      {!data?.length && <p className="text-sm text-ink/60">مفيش طلبات تحويل.</p>}
     </div>
   );
 }
@@ -189,16 +189,16 @@ async function TelegramBot() {
   return (
     <div className="card space-y-3">
       <h2 className="font-bold">بوت تليجرام</h2>
-      {!hasToken && <p className="text-sm text-red-600">ضيف TELEGRAM_BOT_TOKEN في secrets بتاعة Cloudflare.</p>}
-      {!hasSecret && <p className="text-sm text-red-600">ضيف TELEGRAM_WEBHOOK_SECRET في secrets بتاعة Cloudflare.</p>}
-      {problem && <p className="text-sm text-red-600">{problem}</p>}
+      {!hasToken && <p className="text-sm text-danger">ضيف TELEGRAM_BOT_TOKEN في secrets بتاعة Cloudflare.</p>}
+      {!hasSecret && <p className="text-sm text-danger">ضيف TELEGRAM_WEBHOOK_SECRET في secrets بتاعة Cloudflare.</p>}
+      {problem && <p className="text-sm text-danger">{problem}</p>}
       {username && <p className="text-sm">البوت: <b dir="ltr">@{username}</b></p>}
       {hook && (
         <p className={`text-sm ${connected ? "text-green-700" : "text-amber-700"}`}>
           {connected ? "متوصل بالموقع ✓" : hook.url ? `متوصل بعنوان تاني: ${hook.url}` : "مش متوصل بالموقع لسه"}
         </p>
       )}
-      {hook?.last_error_message && <p className="text-xs text-stone-500" dir="ltr">Last error: {hook.last_error_message}</p>}
+      {hook?.last_error_message && <p className="text-xs text-ink/60" dir="ltr">Last error: {hook.last_error_message}</p>}
       <form action={connectTelegramBot}>
         <button className="btn" disabled={!hasToken || !hasSecret || !!problem}>{connected ? "إعادة الربط" : "ربط البوت بالموقع"}</button>
       </form>

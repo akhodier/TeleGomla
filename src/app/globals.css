@@ -1,29 +1,61 @@
 @import "tailwindcss";
 
+/* TeleGomla identity: see /mnt/project-files/design/telegomla-visual-identity.md */
 @theme inline {
-  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  --font-sans: var(--font-alexandria), system-ui, sans-serif;
+  --font-display: var(--font-lalezar), var(--font-alexandria), sans-serif;
+  --color-ink: #10204a;
+  --color-paper: #eef1f4;
+  --color-sheet: #ffffff;
+  --color-tag: #ffd23f;
+  --color-signal: #1f5fff;
+  --color-money: #0e8a5f;
+  --color-danger: #d7263d;
+}
+
+@layer base {
+  h1, h2 { font-family: var(--font-lalezar), sans-serif; font-weight: 400; letter-spacing: 0; }
+  h1 { font-size: 1.9rem; line-height: 1.25; }
+  h2 { font-size: 1.25rem; line-height: 1.35; }
+  :focus-visible { outline: 3px solid var(--color-signal); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1 rounded-md bg-signal px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-50;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-100;
+    @apply inline-flex items-center justify-center gap-1 rounded-md border-2 border-ink/15 bg-sheet px-4 py-[0.4rem] text-sm font-medium text-ink transition-colors hover:border-ink;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700;
+    @apply inline-flex items-center justify-center gap-1 rounded-md bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-ink;
   }
   .input {
-    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none;
+    @apply w-full rounded-md border-2 border-ink/12 bg-sheet px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-signal focus:outline-none;
   }
   .label {
-    @apply block text-sm font-medium mb-1;
+    @apply mb-1 block text-sm font-medium;
   }
   .card {
-    @apply rounded-xl border border-stone-200 bg-white p-4;
+    @apply rounded-lg border border-ink/12 bg-sheet p-4;
   }
   .badge {
-    @apply inline-block rounded-full bg-stone-100 px-2 py-0.5 text-xs;
+    @apply inline-block rounded-sm bg-ink/7 px-2 py-0.5 text-xs text-ink;
+  }
+
+  /* The price sticker: the identity's one loud element */
+  .price-tag {
+    @apply relative inline-flex items-center gap-1 bg-tag py-0.5 ps-5 pe-3 text-ink leading-none;
+    font-family: var(--font-lalezar), sans-serif;
+    clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
+    transform: rotate(-3deg);
+    filter: drop-shadow(0 1px 0 rgb(16 32 74 / 0.35));
+  }
+  [dir="rtl"] .price-tag { clip-path: polygon(0 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0 100%); }
+  .price-tag::before {
+    content: "";
+    @apply absolute top-1/2 size-[0.4rem] -translate-y-1/2 rounded-full bg-paper;
+    inset-inline-start: 0.45rem;
   }
 }

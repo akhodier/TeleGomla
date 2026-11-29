@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { ProductTile } from "@/components/product-tile";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { egp } from "@/lib/labels";
 import type { Product } from "@/lib/types";
 
 export default async function ResellerCatalog({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -79,22 +79,13 @@ export default async function ResellerCatalog({ searchParams }: { searchParams: 
       {imports.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">منتجات جبتها من تليجرام</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
             {imports.map((p) => (
-              <Link key={p.id} href={`/reseller/products/${p.id}`} className="card p-2 space-y-1 hover:border-emerald-400">
-                {p.images[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.images[0]} alt="" className="aspect-square w-full object-cover rounded-lg" />
-                ) : (
-                  <div className="aspect-square bg-stone-100 rounded-lg" />
-                )}
-                <div className="text-sm font-semibold line-clamp-2">{p.title}</div>
-                <div className="flex text-xs items-center gap-1 flex-wrap">
-                  <span className="flex-1">{p.source_chat_title ?? "تليجرام"}</span>
-                  {Number(p.wholesale_price) === 0 && <span className="badge bg-amber-100 text-amber-700">حدد سعر الجملة</span>}
-                  {listed.has(p.id) && <span className="badge bg-emerald-100 text-emerald-700">عندك لينك</span>}
-                </div>
-              </Link>
+              <ProductTile key={p.id} href={`/reseller/products/${p.id}`} image={p.images[0]} title={p.title} price={p.wholesale_price} priceNote="جملة">
+                <span className="flex-1 text-ink/60">{p.source_chat_title ?? "تليجرام"}</span>
+                {Number(p.wholesale_price) === 0 && <span className="badge bg-amber-100 text-amber-800">حدد سعر الجملة</span>}
+                {listed.has(p.id) && <span className="badge bg-money/10 text-money">عندك لينك</span>}
+              </ProductTile>
             ))}
           </div>
         </section>
@@ -105,22 +96,12 @@ export default async function ResellerCatalog({ searchParams }: { searchParams: 
         <input name="q" defaultValue={q} placeholder="دور على منتج..." className="input" />
         <button className="btn">بحث</button>
       </form>
-      {products.length === 0 && <p className="text-stone-500 text-sm">مفيش منتجات لسه.</p>}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {products.length === 0 && <p className="text-ink/60 text-sm">مفيش منتجات لسه.</p>}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
         {products.map((p) => (
-          <Link key={p.id} href={`/reseller/products/${p.id}`} className="card p-2 space-y-1 hover:border-emerald-400">
-            {p.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.images[0]} alt="" className="aspect-square w-full object-cover rounded-lg" />
-            ) : (
-              <div className="aspect-square bg-stone-100 rounded-lg" />
-            )}
-            <div className="text-sm font-semibold line-clamp-2">{p.title}</div>
-            <div className="flex text-xs items-center">
-              <span className="flex-1">جملة: <b>{egp(p.wholesale_price)}</b></span>
-              {listed.has(p.id) && <span className="badge bg-emerald-100 text-emerald-700">عندك</span>}
-            </div>
-          </Link>
+          <ProductTile key={p.id} href={`/reseller/products/${p.id}`} image={p.images[0]} title={p.title} price={p.wholesale_price} priceNote="جملة">
+            {listed.has(p.id) && <span className="badge bg-money/10 text-money">في متجرك</span>}
+          </ProductTile>
         ))}
       </div>
     </div>

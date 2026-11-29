@@ -44,8 +44,8 @@ export default function SignupPage() {
         <label className="label">كلمة السر</label>
         <input name="password" type="password" minLength={8} required className="input" dir="ltr" />
       </div>
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state?.ok && <p className="text-sm text-emerald-700">{state.ok}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state?.ok && <p className="text-sm text-money">{state.ok}</p>}
       <button className="btn w-full" disabled={pending}>إنشاء الحساب</button>
     </form>
   );

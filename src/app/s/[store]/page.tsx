@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { egp } from "@/lib/labels";
 import { waNumber } from "@/lib/store";
+import { ProductTile } from "@/components/product-tile";
 
 type StoreItem = { slug: string; price: number; title: string; image: string | null };
 
@@ -54,15 +53,17 @@ export default async function Storefront({ params, searchParams }: { params: Pro
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
-      <header className="text-center space-y-1 py-2">
-        <h1 className="text-2xl font-bold">{r.store.store_name ?? "متجر"}</h1>
-        {r.store.store_bio && <p className="text-stone-600 text-sm">{r.store.store_bio}</p>}
-        <p className="text-xs text-stone-500">🚚 الدفع عند الاستلام · شحن لكل المحافظات</p>
+      <header className="mx-[calc(50%-50vw)] -mt-6 mb-8 bg-ink pt-8 pb-6 text-white">
+        <div className="max-w-4xl mx-auto px-4 space-y-2">
+        <h1 className="text-4xl text-tag">{r.store.store_name ?? "متجر"}</h1>
+        {r.store.store_bio && <p className="text-white/80 text-sm max-w-xl">{r.store.store_bio}</p>}
+        <p className="text-xs text-white/60">الدفع عند الاستلام، وبنشحن لكل المحافظات</p>
         {wa && (
-          <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="btn-outline inline-block text-xs">
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="btn bg-tag text-ink hover:bg-white inline-flex text-xs">
             كلمنا واتساب
           </a>
         )}
+        </div>
       </header>
       {r.items.length > 8 && (
         <form className="flex gap-2">
@@ -70,19 +71,10 @@ export default async function Storefront({ params, searchParams }: { params: Pro
           <button className="btn">بحث</button>
         </form>
       )}
-      {items.length === 0 && <p className="text-center text-stone-500 text-sm">مفيش منتجات دلوقتي.</p>}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {items.length === 0 && <p className="text-center text-ink/60 text-sm">مفيش منتجات دلوقتي.</p>}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
         {items.map((i) => (
-          <Link key={i.slug} href={`/p/${i.slug}`} className="card p-2 space-y-1 hover:border-emerald-400">
-            {i.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={i.image} alt="" className="aspect-square w-full object-cover rounded-lg" loading="lazy" />
-            ) : (
-              <div className="aspect-square bg-stone-100 rounded-lg" />
-            )}
-            <div className="text-sm font-semibold line-clamp-2">{i.title}</div>
-            <div className="text-emerald-700 font-bold">{egp(i.price)}</div>
-          </Link>
+          <ProductTile key={i.slug} href={`/p/${i.slug}`} image={i.image} title={i.title} price={i.price} />
         ))}
       </div>
     </div>

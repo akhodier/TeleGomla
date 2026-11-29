@@ -112,12 +112,12 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
             />
             تحديد الكل
           </label>
-          <span className="flex-1 text-stone-500">{selected.length} محدد</span>
+          <span className="flex-1 text-ink/60">{selected.length} محدد</span>
           <button type="button" className="btn" disabled={busy || !selected.length} onClick={publishSelected}>
             {busy ? "بننشر..." : `انشر المحدد (${selected.length})`}
           </button>
         </div>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-ink/60">
           التاجر مش على المنصة، فانت اللي بتشتري منه وتسلم لمندوب بوسطة. بعد التسليم بيتحولك سعر البيع ناقص رسوم المنصة ({egp(fee)} للطلب).
         </p>
       </div>
@@ -128,7 +128,7 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
         if (r.state === "done") {
           const url = `${linkBase}${r.slug}`;
           return (
-            <div key={r.id} className="card p-2 flex items-center gap-3 bg-emerald-50 border-emerald-200 text-sm">
+            <div key={r.id} className="card p-2 flex items-center gap-3 bg-money/10 border-money/30 text-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.images[0] && <img src={r.images[0]} alt="" className="h-14 w-14 rounded object-cover" />}
               <div className="flex-1">
@@ -156,7 +156,7 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
               </div>
             </div>
             <div className="space-y-2">
-              <div className="text-xs text-stone-500">
+              <div className="text-xs text-ink/60">
                 من {r.source}
                 {r.link && (
                   <>
@@ -177,26 +177,26 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
                 </label>
               </div>
               {Number(r.wholesale) > 0 && Number(r.selling) > 0 && (
-                <p className={profit > 0 ? "text-emerald-700" : "text-red-600"}>
+                <p className={profit > 0 ? "text-money" : "text-danger"}>
                   {profit > 0 ? `ربحك في القطعة ${egp(profit - fee)} بعد رسوم المنصة` : "سعر البيع لازم يكون أعلى من الجملة"}
                 </p>
               )}
               <details>
-                <summary className="cursor-pointer text-stone-600">الوصف والمقاسات والألوان</summary>
+                <summary className="cursor-pointer text-ink/70">الوصف والمقاسات والألوان</summary>
                 <div className="space-y-2 pt-2">
                   <textarea value={r.description} onChange={(e) => set(r.id, { description: e.target.value })} rows={3} className="input" aria-label="الوصف" />
                   <label className="block">المقاسات (افصل بفاصلة)<input value={r.sizes} onChange={(e) => set(r.id, { sizes: e.target.value })} className="input" /></label>
                   <label className="block">الألوان (افصل بفاصلة)<input value={r.colors} onChange={(e) => set(r.id, { colors: e.target.value })} className="input" /></label>
                 </div>
               </details>
-              {r.error && <p className="text-red-600">{r.error}</p>}
+              {r.error && <p className="text-danger">{r.error}</p>}
               <div className="flex gap-2">
                 <button type="button" className="btn" disabled={r.state === "saving"} onClick={() => publish(r)}>
                   {r.state === "saving" ? "بننشر..." : "انشر"}
                 </button>
                 <button
                   type="button"
-                  className="btn-outline text-red-600"
+                  className="btn-outline text-danger"
                   disabled={r.state === "saving"}
                   onClick={() => {
                     set(r.id, { state: "skipped" });

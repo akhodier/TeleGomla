@@ -40,9 +40,9 @@ export function OrderCard({
       <div className="flex items-center gap-2 flex-wrap">
         <b dir="ltr">#{order.code}</b>
         <span className="badge">{statusLabel(order)}</span>
-        {selfSourced && <span className="badge bg-sky-100 text-sky-700">الموزع بيجيب البضاعة</span>}
+        {selfSourced && <span className="badge bg-signal/10 text-signal">الموزع بيجيب البضاعة</span>}
         <span className="flex-1" />
-        <span className="text-stone-500">{new Date(order.created_at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}</span>
+        <span className="text-ink/60">{new Date(order.created_at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}</span>
       </div>
       <div>
         <b>{productTitle}</b> × {order.quantity}
@@ -50,7 +50,7 @@ export function OrderCard({
         {order.color && ` · ${order.color}`}
       </div>
       {showCustomer && (
-        <div className="text-stone-700">
+        <div className="text-ink/80">
           {order.customer_name} ·{" "}
           <a href={`tel:${order.customer_phone}`} className="underline" dir="ltr">{order.customer_phone}</a>{" "}
           · <a href={`https://wa.me/2${order.customer_phone}`} target="_blank" rel="noreferrer" className="underline">واتساب</a>
@@ -59,7 +59,7 @@ export function OrderCard({
           {order.notes && <><br />ملاحظات: {order.notes}</>}
         </div>
       )}
-      <div className="flex gap-3 flex-wrap text-xs text-stone-600">
+      <div className="flex gap-3 flex-wrap text-xs text-ink/70">
         {role !== "dealer" && <span>سعر البيع {egp(order.selling_price)}</span>}
         <span>جملة {egp(order.wholesale_price)}</span>
         {role !== "dealer" && <span>ربح الموزع {egp(margin)}</span>}
@@ -77,7 +77,7 @@ export function OrderCard({
         <div className="flex gap-2 flex-wrap">
           {next.map((to) => (
             <form key={to} action={changeOrderStatus.bind(null, order.id, to, undefined)}>
-              <button className={to === "cancelled" || to === "refused" ? "btn-outline text-red-600" : "btn"}>
+              <button className={to === "cancelled" || to === "refused" ? "btn-outline text-danger" : "btn"}>
                 {ACTION_LABEL[to]}
               </button>
             </form>

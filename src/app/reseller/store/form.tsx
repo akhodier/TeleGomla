@@ -24,9 +24,9 @@ export function StoreForm({
       <label className="block">
         اسم المتجر في اللينك (إنجليزي)
         <div className="flex items-center gap-1" dir="ltr">
-          {prefix && <span className="text-stone-500 text-xs">{prefix}</span>}
+          {prefix && <span className="text-ink/60 text-xs">{prefix}</span>}
           <input name="store_slug" required defaultValue={v.store_slug} pattern="[a-zA-Z0-9\-]{3,30}" className="input" />
-          {suffix && <span className="text-stone-500 text-xs">{suffix}</span>}
+          {suffix && <span className="text-ink/60 text-xs">{suffix}</span>}
         </div>
       </label>
       <label className="block">
@@ -37,8 +37,8 @@ export function StoreForm({
         رقم واتساب للعملاء
         <input name="store_whatsapp" defaultValue={v.store_whatsapp} inputMode="tel" className="input" dir="ltr" />
       </label>
-      {state?.error && <p className="text-red-600">{state.error}</p>}
-      {state?.ok && <p className="text-emerald-700">اتحفظ ✓</p>}
+      {state?.error && <p className="text-danger">{state.error}</p>}
+      {state?.ok && <p className="text-money">اتحفظ ✓</p>}
       <button className="btn" disabled={pending}>{pending ? "..." : "حفظ"}</button>
     </form>
   );

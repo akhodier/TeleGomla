@@ -8,7 +8,7 @@ export function OrderForm({ slug, sizes, colors }: { slug: string; sizes: string
   const [state, action, pending] = useActionState(placeOrder.bind(null, slug), null);
   if (state && "code" in state) {
     return (
-      <div className="card bg-emerald-50 border-emerald-200 space-y-1">
+      <div className="card bg-money/10 border-money/30 space-y-1">
         <p className="font-bold">✅ طلبك وصل! رقم الطلب {state.code}</p>
         <p className="text-sm">هنكلمك على الموبايل لتأكيد الطلب قبل الشحن. الدفع عند الاستلام.</p>
       </div>
@@ -19,7 +19,7 @@ export function OrderForm({ slug, sizes, colors }: { slug: string; sizes: string
       <h2 className="font-bold">اطلب دلوقتي - الدفع عند الاستلام</h2>
       <OrderFields sizes={sizes} colors={colors} />
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      {state && "error" in state && <p className="text-sm text-red-600">{state.error}</p>}
+      {state && "error" in state && <p className="text-sm text-danger">{state.error}</p>}
       <button className="btn w-full py-2" disabled={pending}>
         {pending ? "جاري الإرسال..." : "تأكيد الطلب"}
       </button>

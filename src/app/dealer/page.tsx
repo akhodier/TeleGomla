@@ -45,7 +45,7 @@ export default async function DealerHome() {
           </ol>
         </section>
       ) : (
-        <p className="text-sm text-emerald-700">✅ قناة التليجرام مربوطة. رد على أي بوست بكلمة «خلص» لما المنتج يخلص.</p>
+        <p className="text-sm text-money">✅ قناة التليجرام مربوطة. رد على أي بوست بكلمة «خلص» لما المنتج يخلص.</p>
       )}
 
       {drafts.length > 0 && (
@@ -57,7 +57,7 @@ export default async function DealerHome() {
 
       <section className="space-y-2">
         <h2 className="font-bold">المنتجات المنشورة ({active.length})</h2>
-        {active.length ? <ProductGrid products={active} /> : <p className="text-sm text-stone-500">لسه مفيش منتجات منشورة.</p>}
+        {active.length ? <ProductGrid products={active} /> : <p className="text-sm text-ink/60">لسه مفيش منتجات منشورة.</p>}
       </section>
     </div>
   );
@@ -72,12 +72,12 @@ function ProductGrid({ products }: { products: Product[] }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.images[0]} alt="" className="aspect-square w-full object-cover rounded-lg" />
           ) : (
-            <div className="aspect-square bg-stone-100 rounded-lg" />
+            <div className="aspect-square bg-ink/5 rounded-lg" />
           )}
           <div className="text-sm font-semibold line-clamp-2">{p.title}</div>
           <div className="flex items-center gap-1 text-xs">
             <span className="badge">{PRODUCT_STATUS_AR[p.status]}</span>
-            {!p.in_stock && <span className="badge bg-red-100 text-red-700">خلص</span>}
+            {!p.in_stock && <span className="badge bg-danger/10 text-danger">خلص</span>}
             <span className="flex-1 text-left font-bold">{egp(p.wholesale_price)}</span>
           </div>
           <div className="flex gap-1 flex-wrap">
@@ -88,7 +88,7 @@ function ProductGrid({ products }: { products: Product[] }) {
               </form>
             )}
             <form action={setProductStatus.bind(null, p.id, "archived")}>
-              <button className="btn-outline text-xs text-red-600">حذف</button>
+              <button className="btn-outline text-xs text-danger">حذف</button>
             </form>
           </div>
         </div>
