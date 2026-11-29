@@ -174,8 +174,15 @@ async function TelegramBot() {
     try {
       username = (await tg<{ username: string }>("getMe", {})).username;
       hook = await tg("getWebhookInfo", {});
-    } catch {
-      problem = "تليجرام رفض التوكن. اتأكد إن TELEGRAM_BOT_TOKEN هو التوكن الجديد من BotFather.";
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const token = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim().replace(/^bot(?=\d)/, "");
+      const looksRight = /^\d+:[\w-]{30,}$/.test(token);
+      problem = /Unauthorized|Not Found/i.test(msg)
+        ? "تليجرام رفض التوكن. اتأكد إن TELEGRAM_BOT_TOKEN هو التوكن الجديد من BotFather."
+        : "مقدرناش نوصل لتليجرام.";
+      if (!looksRight) problem += " شكل التوكن المحفوظ مش مظبوط: لازم يبقى أرقام ثم : ثم حروف، من غير كلمة bot ولا مسافات ولا علامات تنصيص.";
+      problem += ` (${msg.replace(token, "…")})`;
     }
   }
   const connected = hook?.url === expected;

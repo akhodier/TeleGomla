@@ -18,6 +18,7 @@ export interface Profile {
   store_name: string | null;
   telegram_chat_id: number | null;
   telegram_link_code: string | null;
+  telegram_user_id: number | null;
   approved: boolean;
   payout_method: string | null;
   payout_details: string | null;
@@ -26,7 +27,13 @@ export interface Profile {
 
 export interface Product {
   id: string;
-  dealer_id: string;
+  /** null for a reseller import (see reseller_id) */
+  dealer_id: string | null;
+  /** set when a reseller imported the post from a channel whose dealer isn't on the platform */
+  reseller_id: string | null;
+  source_chat_title: string | null;
+  source_chat_username: string | null;
+  source_message_id: number | null;
   title: string;
   description: string;
   category: string;
@@ -54,7 +61,8 @@ export interface Order {
   code: string;
   listing_id: string | null;
   product_id: string;
-  dealer_id: string;
+  /** null when the reseller sources the item themselves */
+  dealer_id: string | null;
   reseller_id: string;
   customer_name: string;
   customer_phone: string;
@@ -73,5 +81,6 @@ export interface Order {
   courier: string | null;
   courier_delivery_id: string | null;
   tracking_number: string | null;
+  pickup_address: string | null;
   created_at: string;
 }

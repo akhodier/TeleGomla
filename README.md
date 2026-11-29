@@ -22,6 +22,16 @@ Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, R
 
 Dealers never see the customer's phone or address, so orders can't be taken off the platform.
 
+### Products from dealers who aren't on the platform
+
+Many dealers won't add the bot to their channel. A reseller can still sell their products:
+
+1. On «منتجات التجار» the reseller presses «اربط تليجرام», which opens `t.me/<bot>?start=CODE` and links their Telegram account.
+2. They forward a product post (album and caption) from any channel to the bot in a private chat. If the channel blocks forwarding, they can send the photos with a caption themselves. The bot imports it as a product only that reseller can see, and replies with its link. If the channel belongs to a dealer already on the platform, the bot points to the catalog product instead.
+3. The reseller checks the wholesale price, sets a selling price and shares the link as usual.
+4. When an order comes in, the reseller confirms it, buys the item from the dealer, and presses «البضاعة جاهزة للشحن» with the pickup address. The admin books Bosta as usual.
+5. On delivery the reseller is credited the full sale price minus the platform fee, because they paid the dealer themselves. Refusals charge the usual refusal fee.
+
 ## Setup
 
 1. **Supabase**: create a project, then apply the schema:
@@ -59,6 +69,7 @@ node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
 # .env.local: TELEGRAM_API_BASE=http://127.0.0.1:4010, TELEGRAM_WEBHOOK_SECRET=testsecret
 npm run build:next && npm start &     # or: npm run build && npx wrangler dev --port 8787
 BASE_URL=http://localhost:3000 node scripts/e2e/order-loop.js /tmp/shots
+BASE_URL=http://localhost:3000 node scripts/e2e/forward-import.js /tmp/shots   # reseller forwards a post, sells it, gets paid
 ```
 
 ## Not in the MVP yet

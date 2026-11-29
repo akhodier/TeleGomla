@@ -30,6 +30,25 @@ export const TRANSITIONS: Record<"reseller" | "dealer" | "admin", Partial<Record
   },
 };
 
+/** Orders for reseller imports have no dealer: the reseller does the dealer's step too. */
+export const SELF_SOURCED_STATUS_AR: Partial<Record<OrderStatus, string>> = {
+  confirmed: "متأكد - هات البضاعة من التاجر",
+  accepted: "جاهز - مستني مندوب بوسطة",
+  returned: "رجع للموزع",
+};
+
+export function transitionsFor(role: "reseller" | "dealer" | "admin", order: { status: OrderStatus; dealer_id: string | null }) {
+  if (role === "reseller" && !order.dealer_id) {
+    const self: Partial<Record<OrderStatus, OrderStatus[]>> = { new: ["confirmed", "cancelled"], confirmed: ["accepted", "cancelled"] };
+    return self[order.status] ?? [];
+  }
+  return TRANSITIONS[role][order.status] ?? [];
+}
+
+export function statusLabel(order: { status: OrderStatus; dealer_id: string | null }) {
+  return (!order.dealer_id && SELF_SOURCED_STATUS_AR[order.status]) || ORDER_STATUS_AR[order.status];
+}
+
 export const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية", "الغربية", "المنوفية",
   "البحيرة", "كفر الشيخ", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "الفيوم", "بني سويف",
