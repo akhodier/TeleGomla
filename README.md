@@ -4,23 +4,26 @@ A platform that connects wholesale dealers who sell through Telegram channels wi
 
 - **Dealers** add a bot to their Telegram channel. Every post with photos and a price becomes a draft product they publish with one tap. Replying «خلص» to a post marks it out of stock.
 - **Resellers** browse the catalog, set their selling price, and get a ready-made post and an order link to share on WhatsApp, Facebook, or Telegram.
-- **Customers** order on a mobile page (cash on delivery). The reseller calls to confirm, the dealer prepares it, and the platform books the courier (Bosta).
-- **Money**: when an order is delivered, the reseller's margin and the dealer's wholesale price (minus the platform fee) are credited to an internal ledger. Refused orders charge the reseller a refusal fee. Users request payouts (InstaPay, wallet, bank), and the admin marks them paid.
+- **Customers** order on a mobile page (cash on delivery). The reseller calls to confirm. Whoever has the item (the dealer, or the reseller for their own imports) ships it with their own courier and keeps the cash.
+- **Money**: the platform never holds customer cash. It charges a fee per confirmed order from the reseller's prepaid balance (topped up by InstaPay or wallet and approved by the admin). The first orders are free.
 
-Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, RLS), Telegram Bot API webhook, Claude for reading Arabic post captions, Bosta API, deployed on Cloudflare Workers through the OpenNext adapter.
+Stack: Next.js 15 (App Router, Arabic RTL), Supabase (Postgres, auth, storage, RLS), Telegram Bot API webhook, Claude for reading Arabic post captions, deployed on Cloudflare Workers through the OpenNext adapter.
 
-## Order flow
+## Order flow (fee-only hub)
+
+TeleGomla never ships or holds the customer's cash. Whoever has the item ships it with their own courier, and the cash on delivery goes to them. The platform earns a fee per order from a prepaid balance.
 
 | Status | Who moves it | Next |
 | --- | --- | --- |
 | `new` | Customer submits the order page | Reseller calls and confirms, or cancels |
-| `confirmed` | Reseller | Dealer accepts, or cancels |
-| `accepted` | Dealer | Admin books Bosta → `shipped` |
-| `shipped` | Admin | `delivered` or `refused` |
-| `delivered` | Admin | Ledger credited automatically |
-| `refused` → `returned` | Admin | Reseller charged the refusal fee |
+| `confirmed` | Reseller. The fee is charged here: the first `free_orders` are free, then `platform_fee_per_order` is deducted from the reseller's balance, and confirming is blocked if the balance is too low | Dealer accepts, or cancels. For a reseller import, the reseller ships |
+| `accepted` | Dealer | The dealer ships with their own courier and enters the courier and tracking number → `shipped` |
+| `shipped` | Whoever shipped | `delivered` or `refused` |
+| `refused` → `returned` | Whoever shipped | |
 
-Dealers never see the customer's phone or address, so orders can't be taken off the platform.
+For dealer products, the dealer collects the cash on delivery, and the reseller's margin is settled between the two of them. The dealer sees the customer's contact details once they accept the order, because they ship it.
+
+**Prepaid balance:** on «حسابي» a reseller transfers money by InstaPay or a mobile wallet, following the instructions the admin sets in Settings, and submits the amount and the transaction reference. The admin checks the transfer under «شحن الرصيد» and approves it, which credits the balance (`topups` table, `settle_topup` trigger). Fees are `platform_fee` ledger rows (0 for free orders).
 
 ### Products from dealers who aren't on the platform
 
@@ -29,8 +32,7 @@ Many dealers won't add the bot to their channel. A reseller can still sell their
 1. On «منتجات التجار» the reseller presses «اربط تليجرام», which opens `t.me/<bot>?start=CODE` and links their Telegram account.
 2. They forward a product post (album and caption) from any channel to the bot in a private chat. If the channel blocks forwarding, they can send the photos with a caption themselves. The bot imports it as a product only that reseller can see, and replies with its link. If the channel belongs to a dealer already on the platform, the bot points to the catalog product instead.
 3. The reseller checks the wholesale price, sets a selling price and shares the link as usual.
-4. When an order comes in, the reseller confirms it, buys the item from the dealer, and presses «البضاعة جاهزة للشحن» with the pickup address. The admin books Bosta as usual.
-5. On delivery the reseller is credited the full sale price minus the platform fee, because they paid the dealer themselves. Refusals charge the usual refusal fee.
+4. When an order comes in, the reseller confirms it (the fee is charged), gets the item from the dealer, ships it with their own courier, and records the tracking number and the outcome. The cash on delivery is theirs.
 
 ### Importing a whole public channel by link
 
@@ -69,9 +71,9 @@ Every product has «شارك على واتساب» (on its page, in «منتجا
 5. **Auth links**: in Supabase → Authentication → URL Configuration, set **Site URL** to the live site and add `https://<your-site>/**` under Redirect URLs. Password-reset emails link to `/auth/callback`, then `/account/password`.
 6. **First admin**: sign up normally, then in the Supabase SQL editor run
    `update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');`
-7. **Fees**: set the platform fee, shipping fee and refusal fee in Admin → الإعدادات.
+7. **Fees**: set the fee per order, the number of free orders, the suggested shipping fee and the top-up instructions (your InstaPay or wallet number) in Admin → الإعدادات.
 
-`ANTHROPIC_API_KEY` is optional: without it a simple parser picks the title and price, and the dealer fixes the rest before publishing. `BOSTA_API_KEY` is optional too: without it, "book courier" records a manual booking and the admin creates the shipment in the Bosta dashboard. Check the Bosta request fields in `src/lib/bosta.ts` against Bosta's current API docs before turning the key on.
+`ANTHROPIC_API_KEY` is optional: without it a simple parser picks the title and price, and the dealer fixes the rest before publishing.
 
 ## Local development
 
@@ -85,7 +87,7 @@ npm run preview    # the real Cloudflare worker locally (put env vars in .dev.va
 
 ### End-to-end check
 
-`scripts/e2e/order-loop.js` drives the whole loop in a browser: dealer signup, Telegram channel link and album import (against `scripts/e2e/telegram-mock.js`), publish, admin approval, reseller pricing, a customer order on a phone screen, confirm, accept, courier booking, delivery, balances, payout, and the «خلص» stock reply.
+`scripts/e2e/order-loop.js` drives the whole loop in a browser: dealer signup, Telegram channel link and album import (against `scripts/e2e/telegram-mock.js`), publish, admin approval, reseller pricing, a customer order on a phone screen, confirm (free order), accept, the dealer shipping and delivering, and the «خلص» stock reply. `scripts/e2e/forward-import.js` covers forwarding to the bot, the reseller shipping their own import, the prepaid balance (blocked without balance, top-up, approval, fee deducted).
 
 ```bash
 node scripts/e2e/telegram-mock.js &      # fake Telegram API on :4010
@@ -100,6 +102,6 @@ BASE_URL=http://localhost:3000 node scripts/e2e/channel-store.js /tmp/shots    #
 ## Not in the MVP yet
 
 - SMS/OTP confirmation (the reseller confirms by phone instead).
-- Bosta webhooks for automatic delivered/refused updates (the admin updates statuses).
-- Automatic payouts, multiple couriers, analytics.
+- Courier connect: let a dealer or reseller link their own Bosta account so shipments are booked and tracked automatically.
+- Online top-ups (Paymob / Fawry) instead of manual approval, analytics.
 - Scheduled Facebook page and Instagram posting (planned next, through Meta's API).

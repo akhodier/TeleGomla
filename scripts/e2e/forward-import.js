@@ -92,31 +92,60 @@ async function signup(browser, name) {
   assert(orderId && sql(`select coalesce(dealer_id::text,'none') from orders where id='${orderId}'`) === "none", "order created with no dealer");
 
   // Reseller confirms, then marks it ready with a pickup address
+  // Reseller confirms (first order is free), ships it themselves and records the outcome
   await reseller.goto(`${BASE}/reseller/orders`);
   await reseller.getByRole("button", { name: "كلمت العميل وأكد" }).click();
   await reseller.waitForTimeout(800);
+  const resellerId = sql(`select reseller_id from orders where id='${orderId}'`);
+  assert(sql(`select amount from ledger_entries where order_id='${orderId}' and kind='platform_fee'`) === "0.00", "first order is free");
   await reseller.reload();
-  await reseller.fill('input[name="pickup_address"]', "العتبة - محل سيد للملابس");
-  await reseller.getByRole("button", { name: "البضاعة جاهزة للشحن" }).click();
+  await reseller.selectOption('select[name="courier"]', "بوسطة");
+  await reseller.fill('input[name="tracking"]', "BOS-123");
+  await reseller.getByRole("button", { name: "اتشحن" }).click();
+  await reseller.waitForTimeout(800);
+  await reseller.reload();
+  await reseller.getByRole("button", { name: "اتسلم" }).click();
   await reseller.waitForTimeout(800);
   await reseller.reload();
   await reseller.screenshot({ path: `${SHOTS}/fwd-3-orders.png`, fullPage: true });
-  assert(sql(`select status || '|' || pickup_address from orders where id='${orderId}'`) === "accepted|العتبة - محل سيد للملابس", "ready for pickup with address");
+  assert(sql(`select status || '|' || courier || '|' || tracking_number from orders where id='${orderId}'`) === "delivered|بوسطة|BOS-123", "reseller shipped and delivered it");
+  assert(sql(`select count(*) from ledger_entries where order_id='${orderId}' and kind in ('reseller_margin','dealer_wholesale')`) === "0", "no cash moves through the platform");
 
-  // Admin books Bosta and marks delivered
-  sql(`update profiles set role='admin' where id=(select id from auth.users where email='omar${stamp}@test.local')`);
-  await other.goto(`${BASE}/admin?tab=orders`);
-  await other.getByRole("button", { name: "حجز بوسطة وشحن" }).first().click();
-  await other.waitForTimeout(800);
-  await other.reload();
-  await other.getByRole("button", { name: "اتسلم" }).first().click();
-  await other.waitForTimeout(800);
-  await other.reload();
-  await other.screenshot({ path: `${SHOTS}/fwd-4-admin.png`, fullPage: true });
+  // Free orders used up: confirming now needs a prepaid balance
+  sql(`update settings set value='1' where key='free_orders'`);
   const fee = Number(sql(`select value from settings where key='platform_fee_per_order'`));
-  const credit = sql(`select amount from ledger_entries where order_id='${orderId}' and kind='reseller_margin'`);
-  assert(Number(credit) === 400 - fee, `reseller credited sale price minus fee (${credit})`);
-  assert(sql(`select count(*) from ledger_entries where order_id='${orderId}' and kind='dealer_wholesale'`) === "0", "no dealer entry");
+  const cust2 = await (await browser.newContext()).newPage();
+  await cust2.goto(`${BASE}/p/${slug}`);
+  await cust2.fill('input[name="customer_name"]', "هبة علي");
+  await cust2.fill('input[name="customer_phone"]', "01212345678");
+  await cust2.selectOption('select[name="governorate"]', "القاهرة");
+  await cust2.fill('textarea[name="address"]', "مدينة نصر شارع عباس العقاد");
+  await cust2.getByRole("button", { name: "تأكيد الطلب" }).click();
+  await cust2.waitForTimeout(1500);
+  const order2 = sql(`select id from orders where product_id='${productId}' and customer_phone='01212345678'`);
+  await reseller.goto(`${BASE}/reseller/orders`);
+  await reseller.getByRole("button", { name: "كلمت العميل وأكد" }).first().click();
+  await reseller.waitForURL(/\/account\?need=topup/);
+  assert(sql(`select status from orders where id='${order2}'`) === "new", "can't confirm with no balance");
+
+  // Top up, admin approves, then confirming deducts the fee
+  await reseller.fill('input[name="amount"]', "100");
+  await reseller.fill('input[name="reference"]', "IP-5566");
+  await reseller.getByRole("button", { name: "ابعت طلب الشحن" }).click();
+  await reseller.waitForSelector("text=طلب الشحن وصل");
+  sql(`update profiles set role='admin' where id=(select id from auth.users where email='omar${stamp}@test.local')`);
+  await other.goto(`${BASE}/admin?tab=topups`);
+  await other.getByRole("button", { name: "وصل، ضيف الرصيد" }).first().click();
+  await other.waitForTimeout(800);
+  await other.screenshot({ path: `${SHOTS}/fwd-4-admin-topups.png`, fullPage: true });
+  assert(sql(`select balance from balances where profile_id='${resellerId}'`) === "100.00", "top-up approved");
+  await reseller.goto(`${BASE}/reseller/orders`);
+  await reseller.getByRole("button", { name: "كلمت العميل وأكد" }).first().click();
+  await reseller.waitForTimeout(800);
+  assert(sql(`select status || '|' || platform_fee from orders where id='${order2}'`) === `confirmed|${fee.toFixed(2)}`, "second order confirmed with the fee");
+  assert(Number(sql(`select balance from balances where profile_id='${resellerId}'`)) === 100 - fee, "fee deducted from balance");
+  await reseller.goto(`${BASE}/account`);
+  await reseller.screenshot({ path: `${SHOTS}/fwd-5-account.png`, fullPage: true });
 
   console.log("ALL PASSED");
   await browser.close();

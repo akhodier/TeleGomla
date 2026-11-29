@@ -1,6 +1,6 @@
-import { egp, statusLabel, transitionsFor } from "@/lib/labels";
+import { COURIERS, egp, statusLabel, transitionsFor } from "@/lib/labels";
 import type { Order, OrderStatus, Role } from "@/lib/types";
-import { changeOrderStatus, markReadyForPickup } from "@/app/orders/actions";
+import { changeOrderStatus, markShipped } from "@/app/orders/actions";
 
 const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
   confirmed: "كلمت العميل وأكد",
@@ -8,7 +8,7 @@ const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
   shipped: "اتشحن",
   delivered: "اتسلم",
   refused: "رفض الاستلام",
-  returned: "رجع للتاجر",
+  returned: "البضاعة رجعت",
   cancelled: "إلغاء",
 };
 
@@ -26,12 +26,10 @@ export function OrderCard({
   extra?: React.ReactNode;
 }) {
   const selfSourced = !order.dealer_id;
-  const next = transitionsFor(role, order).filter(
-    // Admin ships through the courier button, not the plain status button.
-    // A reseller marks their own import ready with the pickup form below.
-    (s) => !(role === "admin" && s === "shipped") && !(role === "reseller" && selfSourced && s === "accepted"),
-  );
-  const askPickup = role === "reseller" && selfSourced && order.status === "confirmed";
+  const allowed = transitionsFor(role, order);
+  // Shipping goes through the courier form below, so the shipper records the tracking number
+  const next = allowed.filter((s) => s !== "shipped");
+  const askShipping = allowed.includes("shipped");
   const margin = (Number(order.selling_price) - Number(order.wholesale_price)) * order.quantity;
   const cod = Number(order.selling_price) * order.quantity + Number(order.shipping_fee);
 
@@ -62,15 +60,19 @@ export function OrderCard({
       <div className="flex gap-3 flex-wrap text-xs text-ink/70">
         {role !== "dealer" && <span>سعر البيع {egp(order.selling_price)}</span>}
         <span>جملة {egp(order.wholesale_price)}</span>
-        {role !== "dealer" && <span>ربح الموزع {egp(margin)}</span>}
-        {role === "admin" && <span>التحصيل {egp(cod)} · رسوم المنصة {egp(order.platform_fee)}</span>}
+        <span>{role === "dealer" ? "حق الموزع" : "ربح الموزع"} {egp(margin)}</span>
+        <span>التحصيل من العميل {egp(cod)}</span>
+        {role !== "dealer" && order.status !== "new" && <span>رسوم المنصة {egp(order.platform_fee)}</span>}
         {order.tracking_number && <span>بوليصة {order.tracking_number}</span>}
       </div>
-      {order.pickup_address && role !== "dealer" && <div className="text-xs">الاستلام من: {order.pickup_address}</div>}
-      {askPickup && (
-        <form action={markReadyForPickup.bind(null, order.id)} className="flex gap-2 flex-wrap items-center">
-          <input name="pickup_address" required minLength={5} placeholder="عنوان استلام البضاعة (عندك أو عند التاجر)" className="input flex-1 min-w-56" />
-          <button className="btn">البضاعة جاهزة للشحن</button>
+      {order.courier && <div className="text-xs">الشحن: {order.courier}</div>}
+      {askShipping && (
+        <form action={markShipped.bind(null, order.id)} className="flex gap-2 flex-wrap items-center">
+          <select name="courier" className="input w-36" defaultValue={COURIERS[0]}>
+            {COURIERS.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <input name="tracking" placeholder="رقم البوليصة (لو فيه)" className="input flex-1 min-w-40" dir="ltr" />
+          <button className="btn">اتشحن</button>
         </form>
       )}
       {(next.length > 0 || extra) && (
