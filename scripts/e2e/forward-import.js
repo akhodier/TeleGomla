@@ -82,6 +82,8 @@ async function signup(browser, name) {
   // Customer orders from the public page
   const cust = await (await browser.newContext()).newPage();
   await cust.goto(`${BASE}/p/${slug}`);
+  await cust.getByRole("button", { name: "اطلب دلوقتي" }).click();
+  await cust.waitForURL(/\/cart/);
   await cust.fill('input[name="customer_name"]', "سارة أحمد");
   await cust.fill('input[name="customer_phone"]', "01112345678");
   await cust.selectOption('select[name="governorate"]', "الجيزة");
@@ -116,6 +118,8 @@ async function signup(browser, name) {
   const fee = Number(sql(`select value from settings where key='platform_fee_per_order'`));
   const cust2 = await (await browser.newContext()).newPage();
   await cust2.goto(`${BASE}/p/${slug}`);
+  await cust2.getByRole("button", { name: "اطلب دلوقتي" }).click();
+  await cust2.waitForURL(/\/cart/);
   await cust2.fill('input[name="customer_name"]', "هبة علي");
   await cust2.fill('input[name="customer_phone"]', "01212345678");
   await cust2.selectOption('select[name="governorate"]', "القاهرة");

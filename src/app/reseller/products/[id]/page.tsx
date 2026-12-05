@@ -8,6 +8,8 @@ import { productUrl } from "@/lib/store";
 import { productCaption } from "@/lib/caption";
 import { archiveImport, saveListing, updateImport } from "../../actions";
 import { SharePack } from "../../share-pack";
+import { SourceLine } from "@/components/source-line";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function ResellerProduct({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,6 +26,10 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
     .maybeSingle();
   const listing = l as Listing | null;
   const mine = p.reseller_id === reseller.id;
+  // profiles RLS hides other users, so read the dealer's shop name with the service role
+  const dealerName = p.dealer_id
+    ? (await createAdminClient().from("profiles").select("store_name").eq("id", p.dealer_id).maybeSingle()).data?.store_name
+    : null;
   const { data: feeRow } = await supabase.from("settings").select("value").eq("key", "platform_fee_per_order").maybeSingle();
   const fee = Number(feeRow?.value ?? 0);
   const suggested = p.suggested_price ?? Math.ceil((Number(p.wholesale_price) * 1.3) / 5) * 5;
@@ -46,20 +52,7 @@ export default async function ResellerProduct({ params }: { params: Promise<{ id
         {p.sizes.length > 0 && <p className="text-sm">المقاسات: {p.sizes.join("، ")}</p>}
         {p.colors.length > 0 && <p className="text-sm">الألوان: {p.colors.join("، ")}</p>}
         <p>سعر الجملة: <b>{egp(p.wholesale_price)}</b></p>
-        {mine && (
-          <p className="text-xs text-ink/60">
-            من قناة {p.source_chat_title ?? "تليجرام"}
-            {p.source_chat_username && p.source_message_id && (
-              <>
-                {" · "}
-                <a href={`https://t.me/${p.source_chat_username}/${p.source_message_id}`} target="_blank" rel="noreferrer" className="underline">
-                  البوست الأصلي
-                </a>
-              </>
-            )}
-          </p>
-        )}
-
+        <p><SourceLine p={p} dealerName={dealerName} /></p>
         {mine && (
           <form action={updateImport.bind(null, p.id)} className="card space-y-2 text-sm">
             <h2 className="font-bold">بيانات المنتج (من تليجرام)</h2>

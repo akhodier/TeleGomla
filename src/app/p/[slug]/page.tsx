@@ -5,14 +5,16 @@ import { notFound } from "next/navigation";
 import { storeFromHost } from "@/lib/store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { egp } from "@/lib/labels";
-import { OrderForm } from "./form";
+import { AddToCart } from "./add-to-cart";
+import { CartButton } from "@/components/cart-button";
+import { ratesFromProfile, LOCAL_GOVERNORATES } from "@/lib/shipping";
 import { PriceTag } from "@/components/price-tag";
 
 async function load(slug: string) {
   const db = createAdminClient();
   const { data } = await db
     .from("listings")
-    .select("slug, selling_price, products(title, description, images, sizes, colors, in_stock, status), profiles(store_slug, store_name)")
+    .select("slug, reseller_id, selling_price, products(title, description, images, sizes, colors, in_stock, status), profiles(store_slug, store_name, ship_fee_local, ship_fee_other, free_ship_over)")
     .eq("slug", slug)
     .maybeSingle();
   if (!data) return null;
@@ -20,7 +22,11 @@ async function load(slug: string) {
     title: string; description: string; images: string[]; sizes: string[]; colors: string[]; in_stock: boolean; status: string;
   };
   const store = data.profiles as unknown as { store_slug: string | null; store_name: string | null } | null;
-  return { price: Number(data.selling_price), ...p, store };
+  const { data: def } = await db.from("settings").select("value").eq("key", "default_shipping_fee").maybeSingle();
+  const rates = ratesFromProfile(data.profiles as never);
+  const fallback = Number(def?.value ?? 70);
+  const shipping = { local: rates.local ?? fallback, other: rates.other ?? rates.local ?? fallback, freeOver: rates.freeOver };
+  return { price: Number(data.selling_price), reseller: data.reseller_id as string, ...p, store, shipping };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -58,11 +64,20 @@ export default async function PublicProduct({ params }: { params: Promise<{ slug
         <div className="pt-2 shrink-0"><PriceTag value={item.price} size="lg" /></div>
       </div>
       <p className="whitespace-pre-line text-ink/80">{item.description}</p>
+      <p className="text-sm text-ink/70">
+        الشحن: {LOCAL_GOVERNORATES.join(" و")} {egp(item.shipping.local)} · باقي المحافظات {egp(item.shipping.other)}
+        {item.shipping.freeOver ? ` · شحن مجاني للطلبات فوق ${egp(item.shipping.freeOver)}` : ""}
+      </p>
       {available ? (
-        <OrderForm slug={slug} sizes={item.sizes} colors={item.colors} />
+        <AddToCart
+          store={item.reseller}
+          item={{ slug, title: item.title, image: item.images[0] ?? null, price: item.price, sizes: item.sizes, colors: item.colors }}
+        />
       ) : (
         <p className="card text-center text-danger">المنتج ده خلص حاليًا</p>
       )}
+      <CartButton />
+      <div className="h-16" />
     </div>
   );
 }

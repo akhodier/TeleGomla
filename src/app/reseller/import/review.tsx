@@ -6,6 +6,7 @@ import type { Product } from "@/lib/types";
 import { WhatsAppShare } from "@/components/whatsapp-share";
 import { productCaption } from "@/lib/caption";
 import { publishImport, skipImport } from "./actions";
+import { postedLabel } from "@/lib/source";
 
 type Row = {
   id: string;
@@ -17,6 +18,7 @@ type Row = {
   colors: string;
   images: string[];
   source: string;
+  posted: string | null;
   link: string | null;
   selected: boolean;
   state: "idle" | "saving" | "done" | "skipped";
@@ -44,6 +46,7 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
       colors: p.colors.join("، "),
       images: p.images,
       source: p.source_chat_title ?? p.source_chat_username ?? "تليجرام",
+      posted: postedLabel(p.source_posted_at),
       link: p.source_chat_username && p.source_message_id ? `https://t.me/${p.source_chat_username}/${p.source_message_id}` : null,
       selected: true,
       state: "idle",
@@ -158,6 +161,7 @@ export function ReviewList({ products, fee, linkBase }: { products: Product[]; f
             <div className="space-y-2">
               <div className="text-xs text-ink/60">
                 من {r.source}
+                {r.posted && ` · نزل ${r.posted}`}
                 {r.link && (
                   <>
                     {" · "}

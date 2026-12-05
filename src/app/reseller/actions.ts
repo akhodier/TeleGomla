@@ -57,6 +57,7 @@ export async function createManualOrder(_: unknown, formData: FormData) {
   const result = await createOrderFromListing(listing.slug, Object.fromEntries(formData) as unknown as OrderInput, {
     confirmed: true,
     actorId: reseller.id,
+    resellerId: reseller.id,
   });
   if ("error" in result) return result;
   redirect("/reseller/orders");

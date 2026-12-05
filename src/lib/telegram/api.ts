@@ -8,6 +8,8 @@ const base = () => `${API()}/bot${token()}`;
 export interface TgPhotoSize { file_id: string; file_unique_id: string; width: number; height: number }
 export interface TgMessage {
   message_id: number;
+  /** Unix time the message was sent */
+  date?: number;
   chat: { id: number; type: string; title?: string };
   text?: string;
   caption?: string;
@@ -16,10 +18,11 @@ export interface TgMessage {
   reply_to_message?: TgMessage;
   from?: { id: number; first_name?: string; username?: string };
   /** Set when the message was forwarded from a channel (Bot API 7.0+) */
-  forward_origin?: { type: string; chat?: TgChat; message_id?: number };
+  forward_origin?: { type: string; chat?: TgChat; message_id?: number; /** when the original post went up */ date?: number };
   /** Older forward fields, still sent alongside forward_origin */
   forward_from_chat?: TgChat;
   forward_from_message_id?: number;
+  forward_date?: number;
 }
 export interface TgChat { id: number; type: string; title?: string; username?: string }
 export interface TgUpdate {

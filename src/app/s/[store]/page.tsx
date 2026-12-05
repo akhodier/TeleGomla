@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { waNumber } from "@/lib/store";
 import { ProductTile } from "@/components/product-tile";
+import { CartButton } from "@/components/cart-button";
 
 type StoreItem = { slug: string; price: number; title: string; image: string | null };
 
@@ -57,7 +58,7 @@ export default async function Storefront({ params, searchParams }: { params: Pro
         <div className="max-w-4xl mx-auto px-4 space-y-2">
         <h1 className="text-4xl text-tag">{r.store.store_name ?? "متجر"}</h1>
         {r.store.store_bio && <p className="text-white/80 text-sm max-w-xl">{r.store.store_bio}</p>}
-        <p className="text-xs text-white/60">الدفع عند الاستلام، وبنشحن لكل المحافظات</p>
+        <p className="text-xs text-white/60">الدفع عند الاستلام، وبنشحن لكل المحافظات. ضيف كذا منتج للسلة واطلبهم مرة واحدة.</p>
         {wa && (
           <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="btn bg-tag text-ink hover:bg-white inline-flex text-xs">
             كلمنا واتساب
@@ -77,6 +78,8 @@ export default async function Storefront({ params, searchParams }: { params: Pro
           <ProductTile key={i.slug} href={`/p/${i.slug}`} image={i.image} title={i.title} price={i.price} />
         ))}
       </div>
+      <CartButton />
+      <div className="h-16" />
     </div>
   );
 }

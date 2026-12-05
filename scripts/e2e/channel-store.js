@@ -79,13 +79,13 @@ const assert = (ok, msg) => { if (!ok) { console.error("FAIL:", msg); process.ex
   await page.goto(`${BASE}/reseller/store`);
   await page.fill('input[name="store_name"]', "سارة فاشون");
   await page.fill('input[name="store_slug"]', "admin");
-  await page.getByRole("button", { name: "حفظ" }).click();
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await page.getByText("محجوز").waitFor();
   assert(true, "reserved store name refused");
   const slug = `sara-${stamp % 100000}`;
   await page.fill('input[name="store_slug"]', slug);
   await page.fill('textarea[name="store_bio"]', "فساتين وبلوزات صيفي");
-  await page.getByRole("button", { name: "حفظ" }).click();
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await page.getByText("اتحفظ").waitFor();
   await page.reload();
   assert(await page.getByRole("link", { name: new RegExp(`/s/${slug}`) }).isVisible(), "store link shown");
@@ -117,8 +117,10 @@ const assert = (ok, msg) => { if (!ok) { console.error("FAIL:", msg); process.ex
   assert(!(await cust.getByRole("link", { name: "دخول" }).isVisible().catch(() => false)), "no platform navigation on the store");
   await cust.locator("a[href^='/p/']").first().click();
   await cust.waitForURL(/\/p\//);
-  assert(await cust.getByRole("link", { name: /سارة فاشون: كل المنتجات/ }).isVisible(), "product page links back to the store");
+  assert(await cust.getByRole("link", { name: /سارة فاشون.*كل المنتجات/ }).isVisible(), "product page links back to the store");
   await cust.selectOption('select[name="size"]', "L").catch(() => {});
+  await cust.getByRole("button", { name: "اطلب دلوقتي" }).click();
+  await cust.waitForURL(/\/cart/);
   await cust.fill('input[name="customer_name"]', "منى علي");
   await cust.fill('input[name="customer_phone"]', "01112345679");
   await cust.selectOption('select[name="governorate"]', "القاهرة");

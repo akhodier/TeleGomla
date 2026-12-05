@@ -62,6 +62,7 @@ async function importPosts(resellerId: string, username: string, before?: number
       source_chat_title: title,
       source_chat_username: username,
       source_message_id: post.id,
+      source_posted_at: post.date,
     }));
   let added = 0;
   for (const row of rows) {

@@ -59,3 +59,46 @@ function revalidateAll() {
   revalidatePath("/admin");
   revalidatePath("/account");
 }
+
+/** Applies one status change to every order of a customer's cart that the user may move. */
+export async function changeOrdersStatus(orderIds: string[], to: OrderStatus) {
+  const profile = await getProfile();
+  if (!profile) throw new Error("Not signed in");
+  const db = createAdminClient();
+  const { data } = await db.from("orders").select("*").in("id", orderIds);
+  const movable = ((data ?? []) as Order[]).filter(
+    (o) => owns(profile, o) && transitionsFor(profile.role, o).includes(to),
+  );
+  if (!movable.length) throw new Error("Nothing to change");
+  for (const o of movable) await changeOrderStatus(o.id, to);
+}
+
+/** Ships every order of a cart that the user ships themselves, with one courier and tracking number. */
+export async function markOrdersShipped(orderIds: string[], formData: FormData) {
+  const profile = await getProfile();
+  if (!profile) throw new Error("Not signed in");
+  const db = createAdminClient();
+  const { data } = await db.from("orders").select("*").in("id", orderIds);
+  for (const o of ((data ?? []) as Order[]).filter((o) => owns(profile, o) && transitionsFor(profile.role, o).includes("shipped"))) {
+    await markShipped(o.id, formData);
+  }
+}
+
+/** Reseller marks orders as bought from the dealer (or undoes it). */
+export async function markSourced(orderIds: string[], done: boolean) {
+  const profile = await getProfile();
+  if (!profile || profile.role !== "reseller") throw new Error("Not allowed");
+  const db = createAdminClient();
+  await db
+    .from("orders")
+    .update({ sourced_at: done ? new Date().toISOString() : null })
+    .in("id", orderIds)
+    .eq("reseller_id", profile.id);
+  revalidateAll();
+}
+
+function owns(profile: { id: string; role: string }, o: Order) {
+  if (profile.role === "reseller") return o.reseller_id === profile.id;
+  if (profile.role === "dealer") return o.dealer_id === profile.id;
+  return profile.role === "admin";
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { OrderFields } from "@/components/order-fields";
+import { CustomerFields, ItemFields } from "@/components/order-fields";
 import { createManualOrder } from "../../actions";
 
 type Option = { id: string; title: string; sizes: string[]; colors: string[] };
@@ -21,7 +21,9 @@ export function ManualOrderForm({ listings }: { listings: Option[] }) {
           ))}
         </select>
       </div>
-      <OrderFields key={id} sizes={current?.sizes ?? []} colors={current?.colors ?? []} />
+      <ItemFields key={id} sizes={current?.sizes ?? []} colors={current?.colors ?? []} />
+      <CustomerFields />
+      <p className="text-xs text-ink/60">مصاريف الشحن بتتحسب من إعدادات الشحن في «متجري» حسب المحافظة.</p>
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button className="btn" disabled={pending || !listings.length}>تسجيل الطلب (متأكد)</button>
     </form>
