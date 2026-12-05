@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createCheckout, type CustomerInput, type LineInput } from "@/lib/orders";
 import { ratesFromProfile, type ShipRates } from "@/lib/shipping";
+import { customerSafeText } from "@/lib/source";
 
 export type CartInfo = {
   items: Record<string, { price: number; title: string; image: string | null; available: boolean }>;
@@ -16,13 +17,13 @@ export async function cartInfo(slugs: string[]): Promise<CartInfo> {
   const db = createAdminClient();
   const { data } = await db
     .from("listings")
-    .select("slug, reseller_id, selling_price, products(title, images, in_stock, status)")
+    .select("slug, reseller_id, selling_price, products(title, images, in_stock, status, source_chat_title, source_chat_username)")
     .in("slug", slugs.slice(0, 20));
   const items: CartInfo["items"] = {};
   let reseller: string | null = null;
   for (const l of data ?? []) {
-    const p = l.products as unknown as { title: string; images: string[]; in_stock: boolean; status: string };
-    items[l.slug] = { price: Number(l.selling_price), title: p.title, image: p.images[0] ?? null, available: p.in_stock && p.status === "active" };
+    const p = l.products as unknown as { title: string; images: string[]; in_stock: boolean; status: string; source_chat_title: string | null; source_chat_username: string | null };
+    items[l.slug] = { price: Number(l.selling_price), title: customerSafeText(p.title, p) || "منتج", image: p.images[0] ?? null, available: p.in_stock && p.status === "active" };
     reseller ??= l.reseller_id;
   }
   const { data: def } = await db.from("settings").select("value").eq("key", "default_shipping_fee").maybeSingle();

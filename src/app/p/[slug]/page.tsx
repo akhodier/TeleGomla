@@ -8,25 +8,38 @@ import { egp } from "@/lib/labels";
 import { AddToCart } from "./add-to-cart";
 import { CartButton } from "@/components/cart-button";
 import { ratesFromProfile, LOCAL_GOVERNORATES } from "@/lib/shipping";
+import { customerSafeText } from "@/lib/source";
 import { PriceTag } from "@/components/price-tag";
 
 async function load(slug: string) {
   const db = createAdminClient();
   const { data } = await db
     .from("listings")
-    .select("slug, reseller_id, selling_price, products(title, description, images, sizes, colors, in_stock, status), profiles(store_slug, store_name, ship_fee_local, ship_fee_other, free_ship_over)")
+    .select("slug, reseller_id, selling_price, products(title, description, images, sizes, colors, in_stock, status, source_chat_title, source_chat_username), profiles(store_slug, store_name, ship_fee_local, ship_fee_other, free_ship_over)")
     .eq("slug", slug)
     .maybeSingle();
   if (!data) return null;
   const p = data.products as unknown as {
     title: string; description: string; images: string[]; sizes: string[]; colors: string[]; in_stock: boolean; status: string;
+    source_chat_title: string | null; source_chat_username: string | null;
   };
   const store = data.profiles as unknown as { store_slug: string | null; store_name: string | null } | null;
   const { data: def } = await db.from("settings").select("value").eq("key", "default_shipping_fee").maybeSingle();
   const rates = ratesFromProfile(data.profiles as never);
   const fallback = Number(def?.value ?? 70);
   const shipping = { local: rates.local ?? fallback, other: rates.other ?? rates.local ?? fallback, freeOver: rates.freeOver };
-  return { price: Number(data.selling_price), reseller: data.reseller_id as string, ...p, store, shipping };
+  // The customer never sees where the reseller buys from: source fields stay on the server
+  const { source_chat_title, source_chat_username, ...shown } = p;
+  const safe = { source_chat_title, source_chat_username };
+  return {
+    price: Number(data.selling_price),
+    reseller: data.reseller_id as string,
+    ...shown,
+    title: customerSafeText(shown.title, safe) || "منتج",
+    description: customerSafeText(shown.description, safe),
+    store,
+    shipping,
+  };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -34,6 +47,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!item) return {};
   return {
     title: `${item.title} - ${egp(item.price)}`,
+    // Override the platform's own description, which mentions Telegram dealers
+    description: `${egp(item.price)} - الدفع عند الاستلام`,
     openGraph: { title: item.title, description: `${egp(item.price)} - الدفع عند الاستلام`, images: item.images.slice(0, 1) },
   };
 }

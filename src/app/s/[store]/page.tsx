@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { waNumber } from "@/lib/store";
+import { customerSafeText } from "@/lib/source";
 import { ProductTile } from "@/components/product-tile";
 import { CartButton } from "@/components/cart-button";
 
@@ -20,7 +21,7 @@ async function load(key: string) {
   if (!store) return null;
   const { data } = await db
     .from("listings")
-    .select("slug, selling_price, products!inner(title, images, in_stock, status)")
+    .select("slug, selling_price, products!inner(title, images, in_stock, status, source_chat_title, source_chat_username)")
     .eq("reseller_id", store.id)
     .eq("in_store", true)
     .eq("products.status", "active")
@@ -28,8 +29,8 @@ async function load(key: string) {
     .order("created_at", { ascending: false })
     .limit(200);
   const items: StoreItem[] = (data ?? []).map((l) => {
-    const p = l.products as unknown as { title: string; images: string[] };
-    return { slug: l.slug, price: Number(l.selling_price), title: p.title, image: p.images[0] ?? null };
+    const p = l.products as unknown as { title: string; images: string[]; source_chat_title: string | null; source_chat_username: string | null };
+    return { slug: l.slug, price: Number(l.selling_price), title: customerSafeText(p.title, p) || "منتج", image: p.images[0] ?? null };
   });
   return { store, items };
 }

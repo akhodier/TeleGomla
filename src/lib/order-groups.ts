@@ -81,17 +81,36 @@ export function bulkOrderText(items: Item[], from: string) {
 }
 
 /** Message to the dealer when the dealer ships straight to each customer. */
-export function dropShipText(rows: OrderRow[], from: string) {
+export function dropShipText(rows: OrderRow[], from: string, mixedCheckouts: Set<string> = new Set()) {
   const byCustomer = groupByCheckout(rows);
   const blocks = byCustomer.map((g) => {
+    const mixed = mixedCheckouts.has(g.key);
     const h = g.head;
     const items = g.rows.map((r) => `  - ${r.products?.title ?? "منتج"}${variant(r) ? ` (${variant(r)})` : ""} × ${r.quantity.toLocaleString("ar-EG")}`);
     return [
       `طلب #${h.code}: ${h.customer_name} - ${h.customer_phone}`,
       `  ${[h.governorate, h.city, h.address].filter(Boolean).join(" - ")}`,
       ...items,
-      `  التحصيل من العميل: ${egp(g.cod)}`,
+      `  التحصيل من العميل: ${egp(g.cod)}${mixed ? " (تمن المنتجات دي بس" + (g.shipping ? " + الشحن" : "") + ")" : ""}`,
+      ...(mixed ? ["  ملحوظة: العميل طالب منتجات تانية من تاجر تاني، هتوصله في شحنة لوحدها."] : []),
     ].join("\n");
   });
-  return [`السلام عليكم، طلبات ${from} للشحن للعملاء مباشرة:`, ...blocks].join("\n\n");
+  const sender = from.replace(/^من /, "") || "المتجر";
+  return [
+    `السلام عليكم، طلبات ${from} للشحن للعملاء مباشرة:`,
+    ...blocks,
+    `مهم: ابعت الشحنة باسم «${sender}» ومن غير اسم محلك أو كارت أو أي ورق فيه رقمك أو قناتك.`,
+  ].join("\n\n");
+}
+
+/** Checkouts whose lines come from more than one dealer / channel */
+export function mixedCheckouts(orders: OrderRow[]) {
+  const sources = new Map<string, Set<string>>();
+  for (const o of orders) {
+    const k = o.checkout_id ?? o.id;
+    const set = sources.get(k) ?? new Set<string>();
+    set.add(productSource({ ...(o.products ?? {}), dealer_id: o.dealer_id }).key);
+    sources.set(k, set);
+  }
+  return new Set([...sources].filter(([, s]) => s.size > 1).map(([k]) => k));
 }

@@ -101,5 +101,7 @@ export interface Order {
   checkout_id: string | null;
   /** when the reseller marked it as ordered from the dealer */
   sourced_at: string | null;
+  /** when the goods reached the reseller from the dealer */
+  received_at: string | null;
   created_at: string;
 }

@@ -97,6 +97,22 @@ export async function markSourced(orderIds: string[], done: boolean) {
   revalidateAll();
 }
 
+/** Reseller marks the goods as arrived from the dealer (or undoes it). */
+export async function markReceived(orderIds: string[], done: boolean) {
+  const profile = await getProfile();
+  if (!profile || profile.role !== "reseller") throw new Error("Not allowed");
+  const db = createAdminClient();
+  const now = new Date().toISOString();
+  await db
+    .from("orders")
+    .update(done ? { received_at: now } : { received_at: null })
+    .in("id", orderIds)
+    .eq("reseller_id", profile.id);
+  // Arrived implies it was ordered
+  if (done) await db.from("orders").update({ sourced_at: now }).in("id", orderIds).eq("reseller_id", profile.id).is("sourced_at", null);
+  revalidateAll();
+}
+
 function owns(profile: { id: string; role: string }, o: Order) {
   if (profile.role === "reseller") return o.reseller_id === profile.id;
   if (profile.role === "dealer") return o.dealer_id === profile.id;

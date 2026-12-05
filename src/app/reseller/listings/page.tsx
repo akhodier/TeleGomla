@@ -72,7 +72,7 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
                 </div>
               </div>
               <WhatsAppShare
-                text={productCaption({ title: p.title, description: p.description, sizes: p.sizes, colors: p.colors, price: egp(l.selling_price) })}
+                text={productCaption({ ...p, price: egp(l.selling_price) })}
                 url={url}
                 image={p.images[0]}
                 listingId={l.id}

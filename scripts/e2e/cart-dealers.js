@@ -11,6 +11,13 @@ const SHOTS = process.argv[2] ?? ".";
 const sql = (q) => execSync(`psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -tAc "${q.replace(/"/g, '\\"')}"`).toString().trim();
 const stamp = Date.now();
 const assert = (ok, msg) => { if (!ok) { console.error("FAIL:", msg); process.exit(1); } console.log("ok:", msg); };
+/** Polls the database until the query returns the expected value (server actions finish after the click) */
+const until = async (q, want, ms = 8000) => {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) { got = sql(q); if (got === want) return got; await new Promise((r) => setTimeout(r, 250)); }
+  return got;
+};
 const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
 
 (async () => {
@@ -25,6 +32,7 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   await page.fill('input[name="password"]', "password123");
   await page.getByRole("button", { name: "إنشاء الحساب" }).click();
   await page.waitForURL(/\/reseller/);
+  sql(`update settings set value='10' where key='free_orders'`); // other e2e scripts lower it
   const me = sql(`select id from auth.users where email='mona${stamp}@test.local'`);
   const slug = `mona-${stamp % 100000}`;
   sql(`update profiles set store_slug='${slug}', store_name='منى ستور' where id='${me}'`);
@@ -39,6 +47,8 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   const dress = seed(1, "فستان كتان", "sayed_wholesale", "سيد للجملة", 101, 3, 250, 370, "S,M,L");
   const blouse = seed(2, "بلوزة شيفون", "sayed_wholesale", "سيد للجملة", 102, 20, 180, 300, "");
   const bag = seed(3, "شنطة جلد", "bags_ataba", "شنط العتبة", 55, 1, 200, 320, "");
+  // A caption that names the dealer's channel: the customer must never see it
+  sql(`update products set description = E'كتان طبيعي مريح\\nمتاح عند سيد للجملة بس\\nتابعونا على تليجرام t.me/sayed_wholesale\\n#سيد_للجملة #فساتين' where reseller_id='${me}' and source_message_id=101`);
 
   // Shipping fees
   await page.goto(`${BASE}/reseller/store`);
@@ -58,6 +68,9 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   const c1 = await phone.newPage();
   c1.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   await c1.goto(`${BASE}/p/${dress}`);
+  const html = await c1.content();
+  assert(html.includes("كتان طبيعي مريح"), "product description shown");
+  for (const leak of ["sayed_wholesale", "سيد للجملة", "سيد_للجملة", "t.me", "تليجرام", "source_chat"]) assert(!html.includes(leak), `customer page doesn't reveal "${leak}"`);
   assert(await c1.getByText("باقي المحافظات").isVisible(), "product page shows shipping fees");
   await c1.getByRole("button", { name: "ضيف للسلة" }).click();
   await c1.getByText("اختار المقاس").waitFor();
@@ -71,6 +84,8 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   await c1.getByRole("button", { name: "اطلب دلوقتي" }).click();
   await c1.waitForURL(/\/cart/);
   await c1.getByText("شنطة جلد").waitFor();
+  const cartHtml = await c1.content();
+  assert(!/sayed_wholesale|bags_ataba|سيد للجملة|شنط العتبة/.test(cartHtml), "cart page doesn't reveal sources");
   await c1.fill('input[name="customer_name"]', "هالة محمود");
   await c1.fill('input[name="customer_phone"]', "01011112222");
   await c1.selectOption('select[name="governorate"]', "الإسكندرية");
@@ -96,17 +111,18 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   await c2.fill('textarea[name="address"]', "المعادي شارع ٩ عمارة ١٢");
   await c2.getByRole("button", { name: "تأكيد الطلب" }).click();
   await c2.getByText("طلبك وصل").waitFor();
-  assert(sql(`select shipping_fee from orders where customer_phone='01233334444'`) === "50.00", "Cairo shipping fee");
+  assert(sql(`select shipping_fee from orders where reseller_id='${me}' and customer_phone='01233334444'`) === "50.00", "Cairo shipping fee");
 
   // Reseller confirms both carts: one fee entry per cart
   await page.goto(`${BASE}/reseller/orders`);
   await page.getByText("هالة محمود").waitFor();
   await page.screenshot({ path: `${SHOTS}/cart-3-customer-orders.png`, fullPage: true });
   await page.getByRole("button", { name: /كلمت العميل وأكد \(كل المنتجات\)/ }).click();
-  await page.waitForTimeout(800);
+  await until(`select count(*) from orders where reseller_id='${me}' and status='confirmed'`, "2");
+  await page.reload();
   await page.getByRole("button", { name: "كلمت العميل وأكد" }).first().click();
-  await page.waitForTimeout(800);
-  assert(sql(`select count(*) from orders where reseller_id='${me}' and status='confirmed'`) === "3", "all 3 lines confirmed");
+
+  assert(await until(`select count(*) from orders where reseller_id='${me}' and status='confirmed'`, "3") === "3", "all 3 lines confirmed");
   assert(sql(`select count(*) from ledger_entries where profile_id='${me}' and kind='platform_fee'`) === "2", "fee charged once per cart (2 carts)");
 
   // Dealers tab: grouped by channel, with quantities and post dates
@@ -124,19 +140,39 @@ const img = (n) => `https://picsum.photos/seed/tg${n}/400/500`;
   await sayed.getByRole("button", { name: "انسخ الطلب" }).nth(1).click();
   const drop = await page.evaluate(() => navigator.clipboard.readText());
   assert(drop.includes("هالة محمود") && drop.includes("نهى سامي") && drop.includes("سموحة"), "drop-ship text has customer addresses");
+  assert(drop.includes("ابعت الشحنة باسم «منى ستور»"), "drop-ship text asks the dealer to ship under the store's name");
+  assert(drop.includes("تاجر تاني"), "drop-ship text warns the cart has products from another dealer");
   await sayed.getByRole("button", { name: "اتطلب من التاجر" }).click();
   await page.getByText("كله اتطلب من التاجر").waitFor();
   assert(sql(`select count(*) from orders where reseller_id='${me}' and sourced_at is not null`) === "2", "Sayed lines marked as ordered");
 
-  // Ship customer 1's cart in one go
+  // Sayed's goods arrive
+  await sayed.getByRole("button", { name: "وصلت البضاعة" }).click();
+  await page.getByText("كله اتطلب ووصل").waitFor();
+  assert(sql(`select count(*) from orders where reseller_id='${me}' and received_at is not null`) === "2", "Sayed lines marked as received");
+
+  // Customer 1's cart is from two channels: the bag dealer ships its part, then the rest ships
   await page.goto(`${BASE}/reseller/orders`);
   const card = page.locator(".card", { hasText: "هالة محمود" });
-  await card.locator('input[name="tracking"]').fill("BOS-77");
-  await card.getByRole("button", { name: "اتشحن" }).click();
+  assert(await card.getByText("الطلب ده من ٢ تجار").isVisible(), "mixed cart explained");
+  assert(await card.getByText("البضاعة وصلت").isVisible(), "received part shown");
+  const forms = card.locator("form", { has: page.getByRole("button", { name: "اتشحن الجزء ده" }) });
+  assert((await forms.count()) === 2, "one ship form per dealer");
+  await page.screenshot({ path: `${SHOTS}/cart-5-mixed.png`, fullPage: true });
+  const bagForm = card.locator("div.space-y-1", { hasText: "شنط العتبة" }).locator("form", { has: page.getByRole("button", { name: "اتشحن الجزء ده" }) });
+  await bagForm.locator('input[name="tracking"]').fill("BAG-1");
+  await bagForm.getByRole("button", { name: "اتشحن الجزء ده" }).click();
   await page.waitForTimeout(1000);
-  assert(sql(`select string_agg(distinct status::text || '|' || tracking_number, ',') from orders where customer_phone='01011112222'`) === "shipped|BOS-77", "whole cart shipped with one tracking number");
+  const st = sql(`select string_agg(p.title || ':' || o.status || ':' || coalesce(o.tracking_number,'-'), ',' order by p.title) from orders o join products p on p.id=o.product_id where o.reseller_id='${me}' and o.customer_phone='01011112222'`);
+  assert(st === "شنطة جلد:shipped:BAG-1,فستان كتان:confirmed:-", `only the bag part shipped (${st})`);
   await page.reload();
-  await page.screenshot({ path: `${SHOTS}/cart-5-shipped.png`, fullPage: true });
+  await page.locator(".card", { hasText: "هالة محمود" }).locator('input[name="tracking"]').last().fill("BOS-77");
+  await page.locator(".card", { hasText: "هالة محمود" }).getByRole("button", { name: /اتشحن/ }).last().click();
+  await page.waitForTimeout(1000);
+  const st2 = sql(`select string_agg(p.title || ':' || o.status || ':' || o.tracking_number, ',' order by p.title) from orders o join products p on p.id=o.product_id where o.reseller_id='${me}' and o.customer_phone='01011112222'`);
+  assert(st2 === "شنطة جلد:shipped:BAG-1,فستان كتان:shipped:BOS-77", `each part has its own tracking number (${st2})`);
+  await page.reload();
+  await page.screenshot({ path: `${SHOTS}/cart-6-shipped.png`, fullPage: true });
 
   console.log("ALL PASSED");
   await browser.close();

@@ -3,10 +3,10 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CheckoutCard } from "@/components/checkout-card";
-import { bulkOrderText, dropShipText, groupByCheckout, groupBySource, type OrderRow } from "@/lib/order-groups";
+import { bulkOrderText, dropShipText, groupByCheckout, groupBySource, mixedCheckouts, type OrderRow } from "@/lib/order-groups";
 import { egp, statusLabel } from "@/lib/labels";
 import { isStale, postedLabel } from "@/lib/source";
-import { markSourced } from "@/app/orders/actions";
+import { markReceived, markSourced } from "@/app/orders/actions";
 import { SendToDealer } from "./send-to-dealer";
 
 const PRODUCT_FIELDS = "title, images, dealer_id, source_chat_title, source_chat_username, source_message_id, source_posted_at, created_at";
@@ -35,6 +35,7 @@ export default async function ResellerOrders({ searchParams }: { searchParams: P
   // Lines waiting for the goods: the reseller buys them (own imports) or the dealer prepares them
   const toSource = orders.filter((o) => (o.dealer_id ? ["confirmed", "accepted"] : ["confirmed"]).includes(o.status));
   const sources = groupBySource(toSource, dealerNames);
+  const mixed = mixedCheckouts(orders);
   const unsourced = toSource.filter((o) => !o.dealer_id && !o.sourced_at).length;
   const from = reseller.store_name ? `من ${reseller.store_name}` : "";
   const dealersTab = tab === "dealers";
@@ -127,18 +128,32 @@ export default async function ResellerOrders({ searchParams }: { searchParams: P
                   <>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <SendToDealer label="طلب مجمع (هستلم البضاعة أنا)" text={bulkOrderText(groupBySource(sendRows, dealerNames)[0].items, from)} link={g.source.channelUrl} />
-                      <SendToDealer label="بعناوين العملاء (التاجر يشحن)" text={dropShipText(sendRows, from)} link={g.source.channelUrl} />
+                      <SendToDealer label="بعناوين العملاء (التاجر يشحن)" text={dropShipText(sendRows, from, mixed)} link={g.source.channelUrl} />
                     </div>
                     {open.length ? (
                       <form action={markSourced.bind(null, open.map((r) => r.id), true)}>
                         <button className="btn bg-money hover:bg-ink">اتطلب من التاجر ✓</button>
                       </form>
                     ) : (
-                      <div className="flex items-center gap-2 text-xs text-money">
-                        كله اتطلب من التاجر ✓ الخطوة الجاية: اشحن كل طلب من «طلبات العملاء».
-                        <form action={markSourced.bind(null, g.rows.map((r) => r.id), false)}>
-                          <button className="underline text-ink/60">رجوع</button>
-                        </form>
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-money">
+                        {g.rows.every((r) => r.received_at) ? (
+                          <>
+                            كله اتطلب ووصل ✓ اشحن كل طلب من «طلبات العملاء».
+                            <form action={markReceived.bind(null, g.rows.map((r) => r.id), false)}>
+                              <button className="underline text-ink/60">رجوع</button>
+                            </form>
+                          </>
+                        ) : (
+                          <>
+                            كله اتطلب من التاجر ✓
+                            <form action={markReceived.bind(null, g.rows.filter((r) => !r.received_at).map((r) => r.id), true)}>
+                              <button className="btn-outline text-xs">وصلت البضاعة</button>
+                            </form>
+                            <form action={markSourced.bind(null, g.rows.map((r) => r.id), false)}>
+                              <button className="underline text-ink/60">رجوع</button>
+                            </form>
+                          </>
+                        )}
                       </div>
                     )}
                   </>

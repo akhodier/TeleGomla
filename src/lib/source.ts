@@ -40,3 +40,20 @@ export function postedLabel(date: string | null | undefined, now = Date.now()) {
 export function isStale(date: string | null | undefined, days = 14) {
   return Boolean(date && Date.now() - new Date(date).getTime() > days * DAY);
 }
+
+/**
+ * Text a customer may see: drops lines that name the source channel or link to Telegram,
+ * and hashtags, so the customer can't find the dealer and skip the reseller.
+ */
+export function customerSafeText(text: string, p: { source_chat_title?: string | null; source_chat_username?: string | null }) {
+  const names = [p.source_chat_title, p.source_chat_username].filter((n): n is string => Boolean(n && n.trim().length >= 3)).map((n) => n.trim().toLowerCase());
+  return text
+    .split("\n")
+    .filter((l) => {
+      const low = l.toLowerCase();
+      return !names.some((n) => low.includes(n)) && !/(t\.me|telegram|تليجرام|تلجرام|قناتنا|@\w)/i.test(l);
+    })
+    .map((l) => l.replace(/#[^\s#]+/g, "").trim())
+    .filter(Boolean)
+    .join("\n");
+}

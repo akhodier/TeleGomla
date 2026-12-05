@@ -1,7 +1,8 @@
 import { COURIERS, egp, statusLabel, transitionsFor } from "@/lib/labels";
 import type { OrderStatus } from "@/lib/types";
 import type { groupByCheckout } from "@/lib/order-groups";
-import { changeOrdersStatus, markOrdersShipped } from "@/app/orders/actions";
+import { changeOrdersStatus, markOrdersShipped, markReceived } from "@/app/orders/actions";
+import { productSource } from "@/lib/source";
 import { SourceLine } from "./source-line";
 
 const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
@@ -22,6 +23,16 @@ export function CheckoutCard({ group, dealerNames }: { group: Group; dealerNames
   const allowed = new Set(rows.flatMap((r) => transitionsFor("reseller", r)));
   const statuses = [...new Set(rows.map((r) => statusLabel(r)))];
   const mixed = statuses.length > 1;
+  // A cart can hold products from several dealers / channels: each part is ordered, received
+  // and possibly shipped on its own
+  const parts = new Map<string, { name: string; rows: typeof rows }>();
+  for (const r of rows) {
+    const src = productSource({ ...(r.products ?? {}), dealer_id: r.dealer_id }, r.dealer_id ? dealerNames[r.dealer_id] : null);
+    const part = parts.get(src.key) ?? { name: src.name, rows: [] };
+    part.rows.push(r);
+    parts.set(src.key, part);
+  }
+  const multi = parts.size > 1;
 
   return (
     <div className="card space-y-3 text-sm">
@@ -42,29 +53,63 @@ export function CheckoutCard({ group, dealerNames }: { group: Group; dealerNames
         {head.notes && <><br />ملاحظات: {head.notes}</>}
       </div>
 
-      <ul className="divide-y divide-ink/10 border-y border-ink/10">
-        {rows.map((r) => (
-          <li key={r.id} className="flex gap-3 py-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {r.products?.images?.[0] && <img src={r.products.images[0]} alt="" className="h-14 w-12 rounded object-cover" />}
-            <div className="flex-1 min-w-0 space-y-0.5">
-              <div>
-                <b>{r.products?.title ?? "منتج"}</b> × {r.quantity.toLocaleString("ar-EG")}
-                {r.size && ` · مقاس ${r.size}`}
-                {r.color && ` · ${r.color}`}
-                {mixed && <span className="badge ms-2">{statusLabel(r)}</span>}
-                {r.sourced_at && r.status === "confirmed" && <span className="badge bg-money/10 text-money ms-2">اتطلب من التاجر</span>}
+      {multi && (
+        <p className="text-xs bg-tag/20 rounded-md p-2">
+          الطلب ده من {parts.size.toLocaleString("ar-EG")} تجار. يا تستنى البضاعة كلها توصلك وتشحن للعميل مرة واحدة، يا كل تاجر يشحن جزءه برقم بوليصة لوحده.
+        </p>
+      )}
+      {[...parts.entries()].map(([key, part]) => {
+        const partIds = part.rows.map((r) => r.id);
+        const waiting = part.rows.filter((r) => !r.dealer_id && r.status === "confirmed");
+        const received = waiting.length > 0 && waiting.every((r) => r.received_at);
+        const canShip = part.rows.some((r) => transitionsFor("reseller", r).includes("shipped"));
+        return (
+          <div key={key} className="space-y-1">
+            {multi && (
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <b className="text-sm">{part.name}</b>
+                {received && <span className="badge bg-money/10 text-money">البضاعة وصلت</span>}
+                {waiting.length > 0 && !received && waiting.some((r) => r.sourced_at) && <span className="badge bg-money/10 text-money">اتطلب من التاجر</span>}
               </div>
-              {r.products && <SourceLine p={{ ...r.products, dealer_id: r.dealer_id }} dealerName={r.dealer_id ? dealerNames[r.dealer_id] : null} className="block text-xs text-ink/60" />}
-              <div className="text-xs text-ink/60">
-                بيع {egp(r.selling_price)} · جملة {egp(r.wholesale_price)}
-                {r.tracking_number && ` · بوليصة ${r.tracking_number}`}
-                {r.courier && ` · ${r.courier}`}
+            )}
+            <ul className="divide-y divide-ink/10 border-y border-ink/10">
+              {part.rows.map((r) => (
+                <li key={r.id} className="flex gap-3 py-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {r.products?.images?.[0] && <img src={r.products.images[0]} alt="" className="h-14 w-12 rounded object-cover" />}
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <div>
+                      <b>{r.products?.title ?? "منتج"}</b> × {r.quantity.toLocaleString("ar-EG")}
+                      {r.size && ` · مقاس ${r.size}`}
+                      {r.color && ` · ${r.color}`}
+                      {mixed && <span className="badge ms-2">{statusLabel(r)}</span>}
+                      {!multi && r.status === "confirmed" && (r.received_at ? <span className="badge bg-money/10 text-money ms-2">البضاعة وصلت</span> : r.sourced_at && <span className="badge bg-money/10 text-money ms-2">اتطلب من التاجر</span>)}
+                    </div>
+                    {r.products && <SourceLine p={{ ...r.products, dealer_id: r.dealer_id }} dealerName={r.dealer_id ? dealerNames[r.dealer_id] : null} className="block text-xs text-ink/60" />}
+                    <div className="text-xs text-ink/60">
+                      بيع {egp(r.selling_price)} · جملة {egp(r.wholesale_price)}
+                      {r.tracking_number && ` · بوليصة ${r.tracking_number}`}
+                      {r.courier && ` · ${r.courier}`}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {(waiting.length > 0 || (multi && canShip)) && (
+              <div className="flex gap-2 flex-wrap items-center">
+                {waiting.length > 0 && (
+                  <form action={markReceived.bind(null, waiting.map((r) => r.id), !received)}>
+                    <button className={received ? "text-xs underline text-ink/60" : "btn-outline text-xs"}>
+                      {received ? "رجوع: لسه ما وصلتش" : multi ? `وصلت البضاعة من ${part.name}` : "وصلت البضاعة من التاجر"}
+                    </button>
+                  </form>
+                )}
+                {multi && canShip && <ShipForm ids={partIds} label={`اتشحن الجزء ده`} />}
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+            )}
+          </div>
+        );
+      })}
 
       <div className="flex gap-3 flex-wrap text-xs text-ink/70">
         <span>المنتجات {egp(group.subtotal)}</span>
@@ -74,15 +119,7 @@ export function CheckoutCard({ group, dealerNames }: { group: Group; dealerNames
         {rows.some((r) => r.status !== "new") && <span>رسوم المنصة {egp(group.fee)}</span>}
       </div>
 
-      {allowed.has("shipped") && (
-        <form action={markOrdersShipped.bind(null, ids)} className="flex gap-2 flex-wrap items-center">
-          <select name="courier" className="input w-36" defaultValue={COURIERS[0]}>
-            {COURIERS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <input name="tracking" placeholder="رقم البوليصة (لو فيه)" className="input flex-1 min-w-40" dir="ltr" />
-          <button className="btn">اتشحن</button>
-        </form>
-      )}
+      {allowed.has("shipped") && <ShipForm ids={ids} label={multi ? "اتشحن كله مرة واحدة" : "اتشحن"} />}
       {ORDER.some((s) => allowed.has(s)) && (
         <div className="flex gap-2 flex-wrap">
           {ORDER.filter((s) => allowed.has(s)).map((to) => (
@@ -95,5 +132,17 @@ export function CheckoutCard({ group, dealerNames }: { group: Group; dealerNames
         </div>
       )}
     </div>
+  );
+}
+
+function ShipForm({ ids, label }: { ids: string[]; label: string }) {
+  return (
+    <form action={markOrdersShipped.bind(null, ids)} className="flex gap-2 flex-wrap items-center flex-1">
+      <select name="courier" className="input w-36" defaultValue={COURIERS[0]}>
+        {COURIERS.map((c) => <option key={c}>{c}</option>)}
+      </select>
+      <input name="tracking" placeholder="رقم البوليصة (لو فيه)" className="input flex-1 min-w-40" dir="ltr" />
+      <button className="btn">{label}</button>
+    </form>
   );
 }
