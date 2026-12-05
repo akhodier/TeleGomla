@@ -173,6 +173,7 @@ async function importForReseller(
     source_chat_title: chat?.title ?? null,
     source_chat_username: chat?.username ?? null,
     source_message_id: sourceMessageId,
+    source_posted_at: unixToIso(msg.forward_origin?.date ?? msg.forward_date ?? msg.date),
     ...fields,
   };
   const { data: created, error } = await db.from("products").insert(row).select("id").single();
@@ -308,6 +309,7 @@ async function handleChannelPost(db: SupabaseClient, msg: TgMessage, edited: boo
     images: [imageUrl],
     status: "draft" as const,
     source_post_id: saved.id,
+    source_posted_at: unixToIso(msg.date),
     ...fields,
   };
   if (msg.media_group_id) {
@@ -336,4 +338,8 @@ async function storePhoto(db: SupabaseClient, folder: string, fileId: string, un
     .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
   if (error) throw error;
   return db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+}
+
+function unixToIso(t: number | undefined) {
+  return t ? new Date(t * 1000).toISOString() : null;
 }

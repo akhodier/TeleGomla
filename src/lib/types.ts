@@ -28,6 +28,10 @@ export interface Profile {
   store_whatsapp: string | null;
   /** paid upgrade, set by the admin */
   custom_domain: string | null;
+  /** shipping the customer pays: Cairo & Giza, other governorates, free above this subtotal */
+  ship_fee_local: number | null;
+  ship_fee_other: number | null;
+  free_ship_over: number | null;
   created_at: string;
 }
 
@@ -40,6 +44,8 @@ export interface Product {
   source_chat_title: string | null;
   source_chat_username: string | null;
   source_message_id: number | null;
+  /** when the post went up on the Telegram channel */
+  source_posted_at: string | null;
   title: string;
   description: string;
   category: string;
@@ -91,5 +97,11 @@ export interface Order {
   courier_delivery_id: string | null;
   tracking_number: string | null;
   pickup_address: string | null;
+  /** rows ordered together in one cart share this id */
+  checkout_id: string | null;
+  /** when the reseller marked it as ordered from the dealer */
+  sourced_at: string | null;
+  /** when the goods reached the reseller from the dealer */
+  received_at: string | null;
   created_at: string;
 }

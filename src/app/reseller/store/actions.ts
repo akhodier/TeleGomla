@@ -50,3 +50,27 @@ export async function toggleInStore(listingId: string, inStore: boolean) {
   await supabase.from("listings").update({ in_store: inStore }).eq("id", listingId).eq("reseller_id", reseller.id);
   revalidatePath("/reseller/listings");
 }
+
+export type ShippingState = { error?: string; ok?: boolean } | null;
+
+/** The reseller's own shipping fees. Empty fields fall back to the platform's suggested fee. */
+export async function saveShipping(_: ShippingState, formData: FormData): Promise<ShippingState> {
+  const reseller = await requireRole("reseller");
+  const num = (k: string) => {
+    const v = String(formData.get(k) ?? "").trim();
+    return v === "" ? null : Number(v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+  };
+  const local = num("ship_fee_local");
+  const other = num("ship_fee_other");
+  const free = num("free_ship_over");
+  for (const v of [local, other]) if (v !== null && !(v >= 0 && v <= 1000)) return { error: "مصاريف الشحن لازم تكون رقم من ٠ لـ ١٠٠٠" };
+  if (free !== null && !(free > 0)) return { error: "حد الشحن المجاني لازم يكون رقم أكبر من صفر، أو سيبه فاضي" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ ship_fee_local: local, ship_fee_other: other, free_ship_over: free })
+    .eq("id", reseller.id);
+  if (error) return { error: "حصلت مشكلة، حاول تاني" };
+  revalidatePath("/reseller/store");
+  return { ok: true };
+}

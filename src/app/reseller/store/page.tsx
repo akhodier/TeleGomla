@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/auth";
 import { STORE_DOMAIN, normalizeSlug, storeUrl } from "@/lib/store";
 import { WhatsAppShare } from "@/components/whatsapp-share";
 import { StoreForm } from "./form";
+import { ShippingForm } from "./shipping-form";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function StoreSettings() {
   const reseller = await requireRole("reseller");
@@ -11,6 +13,7 @@ export default async function StoreSettings() {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || `https://${h.get("host")}`;
   const url = reseller.store_slug ? storeUrl(reseller.store_slug, origin, reseller.custom_domain) : null;
   const suggestion = normalizeSlug(reseller.full_name).slice(0, 30);
+  const { data: def } = await (await createClient()).from("settings").select("value").eq("key", "default_shipping_fee").maybeSingle();
 
   return (
     <div className="space-y-4 max-w-2xl">
@@ -43,6 +46,11 @@ export default async function StoreSettings() {
         }}
         prefix={STORE_DOMAIN ? null : `${origin}/s/`}
         suffix={STORE_DOMAIN ? `.${STORE_DOMAIN}` : null}
+      />
+
+      <ShippingForm
+        values={{ local: reseller.ship_fee_local, other: reseller.ship_fee_other, free: reseller.free_ship_over }}
+        fallback={Number(def?.value ?? 70)}
       />
 
       <section className="card text-sm space-y-1">

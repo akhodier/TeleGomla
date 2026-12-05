@@ -3,6 +3,7 @@ import { ProductTile } from "@/components/product-tile";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Product } from "@/lib/types";
+import { postedLabel } from "@/lib/source";
 
 export default async function ResellerCatalog({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const reseller = await requireRole("reseller");
@@ -82,7 +83,10 @@ export default async function ResellerCatalog({ searchParams }: { searchParams: 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
             {imports.map((p) => (
               <ProductTile key={p.id} href={`/reseller/products/${p.id}`} image={p.images[0]} title={p.title} price={p.wholesale_price} priceNote="جملة">
-                <span className="flex-1 text-ink/60">{p.source_chat_title ?? "تليجرام"}</span>
+                <span className="flex-1 text-ink/60">
+                  {p.source_chat_title ?? "تليجرام"}
+                  {p.source_posted_at && <span className="block">نزل {postedLabel(p.source_posted_at)}</span>}
+                </span>
                 {Number(p.wholesale_price) === 0 && <span className="badge bg-amber-100 text-amber-800">حدد سعر الجملة</span>}
                 {listed.has(p.id) && <span className="badge bg-money/10 text-money">عندك لينك</span>}
               </ProductTile>
@@ -100,6 +104,7 @@ export default async function ResellerCatalog({ searchParams }: { searchParams: 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
         {products.map((p) => (
           <ProductTile key={p.id} href={`/reseller/products/${p.id}`} image={p.images[0]} title={p.title} price={p.wholesale_price} priceNote="جملة">
+            {p.source_posted_at && <span className="flex-1 text-ink/60">نزل {postedLabel(p.source_posted_at)}</span>}
             {listed.has(p.id) && <span className="badge bg-money/10 text-money">في متجرك</span>}
           </ProductTile>
         ))}

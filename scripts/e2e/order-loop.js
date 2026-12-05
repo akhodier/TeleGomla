@@ -74,7 +74,7 @@ async function signup(browser, role, name, extra = {}) {
   await res.fill('input[name="selling_price"]', "350");
   await res.getByRole("button", { name: /أضف لمنتجاتي/ }).click();
   await res.waitForSelector("#share");
-  const link = await res.locator('#share input[readonly]').first().inputValue();
+  const link = await res.locator('#share input[readonly]').first().inputValue().then((u) => u.replace(/^https?:\/\/[^/]+/, BASE));
   console.log("share link", link);
   await res.screenshot({ path: `${SHOTS}/4-reseller-share.png`, fullPage: true });
 
@@ -82,13 +82,15 @@ async function signup(browser, role, name, extra = {}) {
   const cust = await (await browser.newContext({ ...require("playwright").devices["iPhone 13"] })).newPage();
   await cust.goto(link);
   await cust.screenshot({ path: `${SHOTS}/5-customer-page.png`, fullPage: true });
+  await cust.selectOption('select[name="size"]', "M");
+  await cust.selectOption('select[name="color"]', "بيج");
+  await cust.getByRole("button", { name: "اطلب دلوقتي" }).click();
+  await cust.waitForURL(/\/cart/);
   await cust.fill('input[name="customer_name"]', "أحمد علي");
   await cust.fill('input[name="customer_phone"]', "٠١٢٢٣٣٤٤٥٥٦");
   await cust.selectOption('select[name="governorate"]', "الجيزة");
   await cust.fill('input[name="city"]', "الدقي");
   await cust.fill('textarea[name="address"]', "شارع التحرير عمارة ٥ الدور ٣");
-  await cust.selectOption('select[name="size"]', "M");
-  await cust.selectOption('select[name="color"]', "بيج");
   await cust.getByRole("button", { name: "تأكيد الطلب" }).click();
   await cust.waitForSelector("text=طلبك وصل");
   await cust.screenshot({ path: `${SHOTS}/6-customer-done.png`, fullPage: true });

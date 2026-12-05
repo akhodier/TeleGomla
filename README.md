@@ -45,6 +45,13 @@ On «استيراد من قناة» (`/reseller/import`) the reseller pastes a p
 
 Orders for these products follow the reseller-sourced flow above.
 
+### Cart, sources and ordering from dealers
+
+- **Cart**: product and store pages have «ضيف للسلة» and «اطلب دلوقتي». The cart lives in the customer's browser (one store at a time, up to 10 products) and checks out at `/cart`. Each product becomes one `orders` row; rows of one cart share `checkout_id`, the shipping fee sits on the first row, and the platform fee is charged once per cart (`checkout_already_charged`).
+- **Shipping fees**: each reseller sets Cairo & Giza, other governorates and an optional free-shipping threshold on «متجري». Empty fields fall back to the admin's suggested fee. The product page and the cart show the fee.
+- **Source and post date**: products keep `source_posted_at` (from the channel preview, the forwarded post or the dealer's channel post). Reseller pages show the channel, the post date and a link to the original post; posts older than two weeks are flagged.
+- **Ordering from dealers**: «طلباتي» has «طلبات العملاء» (one card per cart with confirm / ship for the whole cart) and «اطلب من التجار», which groups confirmed pieces by dealer or channel, adds up quantities, and gives two ready messages (bulk order to pick up, or with customer addresses for the dealer to ship), with copy, WhatsApp and Telegram buttons. «اتطلب من التاجر» sets `orders.sourced_at`.
+
 ### Reseller stores
 
 Each reseller sets a store name, link name, short bio and WhatsApp number on «متجري» (`/reseller/store`). The store lists every published product that isn't hidden; each product opens its normal order page, which links back to the store.
@@ -96,6 +103,7 @@ npm run build:next && npm start &     # or: npm run build && npx wrangler dev --
 BASE_URL=http://localhost:3000 node scripts/e2e/order-loop.js /tmp/shots
 BASE_URL=http://localhost:3000 node scripts/e2e/forward-import.js /tmp/shots   # reseller forwards a post, sells it, gets paid
 BASE_URL=http://localhost:3000 node scripts/e2e/channel-store.js /tmp/shots    # channel link import, review, store, WhatsApp share, order
+BASE_URL=http://localhost:3000 node scripts/e2e/cart-dealers.js /tmp/shots     # shipping fees, cart checkout, one fee per cart, dealer grouping
 # .env.local for channel-store.js: TELEGRAM_PREVIEW_BASE=http://127.0.0.1:4010 (the mock serves /s/<name>)
 ```
 

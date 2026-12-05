@@ -8,10 +8,11 @@ import { WhatsAppShare } from "@/components/whatsapp-share";
 import { productCaption } from "@/lib/caption";
 import { deleteListing } from "../actions";
 import { toggleInStore } from "../store/actions";
+import { SourceLine } from "@/components/source-line";
 
 type Row = {
   id: string; slug: string; selling_price: number; product_id: string; in_store: boolean; last_shared_at: string | null; share_count: number;
-  products: { title: string; description: string; wholesale_price: number; images: string[]; sizes: string[]; colors: string[]; in_stock: boolean; status: string; reseller_id: string | null };
+  products: { dealer_id: string | null; source_chat_title: string | null; source_chat_username: string | null; source_message_id: number | null; source_posted_at: string | null; title: string; description: string; wholesale_price: number; images: string[]; sizes: string[]; colors: string[]; in_stock: boolean; status: string; reseller_id: string | null };
 };
 
 export default async function MyListings({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
@@ -20,7 +21,7 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
   const supabase = await createClient();
   const { data } = await supabase
     .from("listings")
-    .select("id, slug, selling_price, product_id, in_store, last_shared_at, share_count, products(title, description, wholesale_price, images, sizes, colors, in_stock, status, reseller_id)")
+    .select("id, slug, selling_price, product_id, in_store, last_shared_at, share_count, products(dealer_id, source_chat_title, source_chat_username, source_message_id, source_posted_at, title, description, wholesale_price, images, sizes, colors, in_stock, status, reseller_id)")
     .eq("reseller_id", reseller.id)
     .order("created_at", { ascending: false });
   const all = (data ?? []) as unknown as Row[];
@@ -62,6 +63,7 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
               {p.images[0] && <img src={p.images[0]} alt="" className="h-14 w-14 rounded object-cover" />}
               <div className="flex-1 text-sm min-w-40">
                 <div className="font-semibold">{p.title}</div>
+                <SourceLine p={p} className="block text-xs text-ink/60" />
                 <div>
                   بيع {egp(l.selling_price)} · {own ? `جملة ${egp(p.wholesale_price)}` : `ربح ${egp(profit)}`}
                   {(!p.in_stock || p.status !== "active") && <span className="badge bg-danger/10 text-danger mr-2">مش متاح</span>}
@@ -70,7 +72,7 @@ export default async function MyListings({ searchParams }: { searchParams: Promi
                 </div>
               </div>
               <WhatsAppShare
-                text={productCaption({ title: p.title, description: p.description, sizes: p.sizes, colors: p.colors, price: egp(l.selling_price) })}
+                text={productCaption({ ...p, price: egp(l.selling_price) })}
                 url={url}
                 image={p.images[0]}
                 listingId={l.id}
